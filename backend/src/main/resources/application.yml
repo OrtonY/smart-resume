@@ -33,3 +33,11 @@ app:
   auth:
     token-secret: ${SMART_RESUME_TOKEN_SECRET:smart-resume-dev-secret-change-me}
     token-validity-days: 30
+  update:
+    github-repo: ${SMART_RESUME_UPDATE_GITHUB_REPO:OrtonY/smart-resume}
+    github-token: ${SMART_RESUME_UPDATE_GITHUB_TOKEN:}
+    api-base-url: ${SMART_RESUME_UPDATE_API_BASE_URL:https://api.github.com}
+    state-dir: ${SMART_RESUME_UPDATE_STATE_DIR:./update-state}
+    cache-minutes: ${SMART_RESUME_UPDATE_CACHE_MINUTES:10}
+    timeout-seconds: ${SMART_RESUME_UPDATE_TIMEOUT_SECONDS:5}
+    updater-enabled: ${SMART_RESUME_UPDATE_UPDATER_ENABLED:}

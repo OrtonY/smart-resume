@@ -37,3 +37,43 @@ export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
 }
+
+export interface UpdateVersionInfo {
+  version: string
+  buildTime: string | null
+  artifact: string | null
+}
+
+export type UpdateMode = 'manual' | 'updater'
+
+export interface UpdateCheckResponse {
+  currentVersion: string
+  latestVersion: string
+  updateAvailable: boolean
+  releaseName: string | null
+  releaseNotes: string | null
+  releaseUrl: string | null
+  publishedAt: string | null
+  checkedAt: string | null
+  cached: boolean
+  mode: UpdateMode
+}
+
+export interface UpdateRequestResponse {
+  mode: UpdateMode
+  version: string
+  command: string | null
+  requestId: string | null
+}
+
+export interface UpdateStatusResponse {
+  mode: UpdateMode
+  pending: boolean
+  state: string
+  targetVersion: string | null
+  previousVersion: string | null
+  message: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  requestId: string | null
+}

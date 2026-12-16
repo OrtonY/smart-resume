@@ -842,3 +842,38 @@ Support changing the deployed domain through .env and Docker Compose nginx templ
 ### Next Steps
 
 - None - task complete
+
+
+## Session 85: 在线版本更新：检查更新 + 安全更新流程（PR #76）
+
+**Date**: 2026-12-16
+**Task**: 在线版本更新：检查更新 + 安全更新流程（PR #76）
+**Branch**: `feature/online-update`
+
+### Summary
+
+实现阶段1+阶段2：后端 build-info + admin-only 更新检查/请求/状态接口；前端系统设置 admin 版本更新卡片；Compose 用 GHCR 预构建镜像 tag + release-images workflow（x86/arm64）；update.sh（备份 .env/nginx/ssl + pg_dump、仅改 APP_VERSION、pull + up -d --no-build、健康与数据卷校验、失败回滚、--restore-db）；updater systemd/cron；隔离 Docker 演练通过；新增规范并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `81fafc8` | (see git log) |
+| `3eb6810` | (see git log) |
+| `885144e` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

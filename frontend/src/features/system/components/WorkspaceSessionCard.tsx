@@ -6,6 +6,7 @@ import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
 import { changePassword } from '../api/systemApi'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../constants'
 import type { RegistrationSettingsResponse, SessionUser } from '../types'
+import { VersionUpdateCard } from './VersionUpdateCard'
 
 const { Text } = Typography
 
@@ -101,6 +102,8 @@ export function WorkspaceSessionCard({
               />
             </div>
           ) : null}
+
+          {currentUser.admin ? <VersionUpdateCard /> : null}
 
           <div>
             <Space align={'center'} size={8} style={{ marginBottom: 12 }}>
