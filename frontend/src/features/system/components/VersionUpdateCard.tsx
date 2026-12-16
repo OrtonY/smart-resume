@@ -1,6 +1,7 @@
 import { CloudDownloadOutlined, CopyOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Space, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { copyToClipboard } from '../../../lib/copyToClipboard'
 import { checkForUpdate, getUpdateStatus, getUpdateVersion, requestUpdate } from '../api/systemApi'
@@ -15,6 +16,8 @@ const { Text } = Typography
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 150
 const TERMINAL_STATES = ['succeeded', 'failed', 'rolled_back']
+// Single-line inline alerts match the default 32px Ant Design button height next to them.
+const INLINE_ALERT_STYLE: CSSProperties = { padding: '4px 12px' }
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -49,7 +52,6 @@ export function VersionUpdateCard() {
 
   useEffect(() => {
     let cancelled = false
-    setLoadingVersion(true)
     getUpdateVersion()
       .then((info) => {
         if (cancelled) {
@@ -237,60 +239,77 @@ export function VersionUpdateCard() {
 
         {versionError ? <Alert type={'error'} showIcon message={versionError} /> : null}
 
-        <Button icon={<ReloadOutlined />} loading={checking} onClick={() => void handleCheck()}>
-          {checking ? t('update.checking') : t('update.checkButton')}
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%', minWidth: 0 }}>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={checking}
+            style={{ flexShrink: 0 }}
+            onClick={() => void handleCheck()}
+          >
+            {checking ? t('update.checking') : t('update.checkButton')}
+          </Button>
 
-        {checkError ? <Alert type={'error'} showIcon message={checkError} /> : null}
+          <div style={{ flex: '1 1 0', minWidth: 0 }}>
+            {checkError ? (
+              <Alert type={'error'} showIcon message={checkError} style={INLINE_ALERT_STYLE} />
+            ) : null}
 
-        {checkResult && !checkResult.updateAvailable ? (
-          <Alert
-            type={'success'}
-            showIcon
-            message={t('update.upToDate', { version: checkResult.currentVersion })}
-          />
-        ) : null}
+            {checkResult && !checkResult.updateAvailable ? (
+              <Alert
+                type={'success'}
+                showIcon
+                message={t('update.upToDate', { version: checkResult.currentVersion })}
+                style={INLINE_ALERT_STYLE}
+              />
+            ) : null}
 
-        {checkResult && checkResult.updateAvailable ? (
-          <Alert
-            type={'info'}
-            showIcon
-            message={t('update.updateAvailable', { version: checkResult.latestVersion })}
-            description={
-              <Space direction={'vertical'} size={8} style={{ width: '100%' }}>
-                {checkResult.publishedAt ? (
-                  <Text type={'secondary'}>
-                    {t('update.publishedAt', { time: checkResult.publishedAt })}
-                  </Text>
-                ) : null}
-                {checkResult.releaseNotes ? (
-                  <div>
-                    <Text strong>{t('update.releaseNotes')}</Text>
-                    <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>
-                      {checkResult.releaseNotes}
+            {checkResult && checkResult.updateAvailable ? (
+              <Alert
+                type={'info'}
+                showIcon
+                message={t('update.updateAvailable', { version: checkResult.latestVersion })}
+                description={
+                  <Space direction={'vertical'} size={8} style={{ width: '100%' }}>
+                    {checkResult.publishedAt ? (
+                      <Text type={'secondary'}>
+                        {t('update.publishedAt', { time: checkResult.publishedAt })}
+                      </Text>
+                    ) : null}
+                    {checkResult.releaseNotes ? (
+                      <div>
+                        <Text strong>{t('update.releaseNotes')}</Text>
+                        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 4 }}>
+                          {checkResult.releaseNotes}
+                        </div>
+                      </div>
+                    ) : (
+                      <Text type={'secondary'}>{t('update.noReleaseNotes')}</Text>
+                    )}
+                    {checkResult.releaseUrl ? (
+                      <a
+                        href={checkResult.releaseUrl}
+                        target={'_blank'}
+                        rel={'noopener noreferrer'}
+                        style={{ overflowWrap: 'anywhere' }}
+                      >
+                        {t('update.releaseLink')}
+                      </a>
+                    ) : null}
+                    <div>
+                      <Button
+                        type={'primary'}
+                        loading={requesting}
+                        onClick={() => handleUpdateClick()}
+                      >
+                        {t('update.updateButton')}
+                      </Button>
                     </div>
-                  </div>
-                ) : (
-                  <Text type={'secondary'}>{t('update.noReleaseNotes')}</Text>
-                )}
-                {checkResult.releaseUrl ? (
-                  <a href={checkResult.releaseUrl} target={'_blank'} rel={'noopener noreferrer'}>
-                    {t('update.releaseLink')}
-                  </a>
-                ) : null}
-                <div>
-                  <Button
-                    type={'primary'}
-                    loading={requesting}
-                    onClick={() => handleUpdateClick()}
-                  >
-                    {t('update.updateButton')}
-                  </Button>
-                </div>
-              </Space>
-            }
-          />
-        ) : null}
+                  </Space>
+                }
+              />
+            ) : null}
+          </div>
+        </div>
 
         {requestError ? <Alert type={'error'} showIcon message={requestError} /> : null}
 
