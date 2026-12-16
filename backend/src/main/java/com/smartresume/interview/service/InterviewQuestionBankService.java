@@ -2,9 +2,6 @@ package com.smartresume.interview.service;
 
 import static com.mybatisflex.core.query.QueryMethods.lower;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryCondition;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.common.exception.AppException;
@@ -34,6 +31,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class InterviewQuestionBankService {
@@ -43,12 +43,12 @@ public class InterviewQuestionBankService {
 
     private final InterviewQuestionBankMapper questionBankMapper;
     private final InterviewQuestionMapper questionMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public InterviewQuestionBankService(
         InterviewQuestionBankMapper questionBankMapper,
         InterviewQuestionMapper questionMapper,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.questionBankMapper = questionBankMapper;
         this.questionMapper = questionMapper;
@@ -342,7 +342,7 @@ public class InterviewQuestionBankService {
     private String toJson(List<String> values) {
         try {
             return objectMapper.writeValueAsString(values);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to serialize question bank payload");
         }
     }

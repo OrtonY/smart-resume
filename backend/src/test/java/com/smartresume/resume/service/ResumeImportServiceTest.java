@@ -8,7 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.service.AiChatService;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.resume.dto.ResumeDtos.PersonalInfo;
@@ -24,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ResumeImportServiceTest {
@@ -41,7 +41,7 @@ class ResumeImportServiceTest {
 
     @BeforeEach
     void setUp() {
-        resumeImportService = new ResumeImportService(aiChatService, resumeContentService, resumeService, new ObjectMapper());
+        resumeImportService = new ResumeImportService(aiChatService, resumeContentService, resumeService, new JsonMapper());
     }
 
     @Test

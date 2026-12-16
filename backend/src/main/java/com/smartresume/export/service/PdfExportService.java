@@ -1,7 +1,5 @@
 package com.smartresume.export.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.resume.dto.ResumeDtos.ResumeDetailResponse;
 import java.io.IOException;
@@ -18,15 +16,17 @@ import java.util.Map;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class PdfExportService {
 
     private final PdfDocumentRenderer pdfDocumentRenderer;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final HttpClient httpClient;
 
-    public PdfExportService(PdfDocumentRenderer pdfDocumentRenderer, ObjectMapper objectMapper) {
+    public PdfExportService(PdfDocumentRenderer pdfDocumentRenderer, JsonMapper objectMapper) {
         this.pdfDocumentRenderer = pdfDocumentRenderer;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
@@ -90,7 +90,7 @@ public class PdfExportService {
         }
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new PdfDocumentRenderer.PdfRenderException("Failed to serialize export payload", e);
         }
     }

@@ -188,8 +188,9 @@ class InterviewServiceTest {
             create table if not exists spring_ai_chat_memory (
                 conversation_id varchar(128) not null,
                 content text not null,
-                type varchar(10) not null,
-                timestamp timestamp not null
+                type varchar(10) not null check (type in ('USER', 'ASSISTANT', 'SYSTEM', 'TOOL')),
+                timestamp timestamp not null,
+                sequence_id bigint not null
             )
             """);
         jdbcTemplate.execute("""
@@ -661,11 +662,12 @@ class InterviewServiceTest {
             "[\"Spring\"]"
         );
         jdbcTemplate.update(
-            "insert into spring_ai_chat_memory (conversation_id, content, type, timestamp) values (?, ?, ?, ?)",
+            "insert into spring_ai_chat_memory (conversation_id, content, type, timestamp, sequence_id) values (?, ?, ?, ?, ?)",
             "interview-" + created.id() + "-answer-" + messageId,
             "answer memory",
             "ASSISTANT",
-            now
+            now,
+            0L
         );
         assertThat(countRows("interview_sessions", "id", created.id())).isEqualTo(1);
 

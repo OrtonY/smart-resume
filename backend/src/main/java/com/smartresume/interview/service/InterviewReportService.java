@@ -1,6 +1,5 @@
 package com.smartresume.interview.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.ai.dto.AiInvocationRequest;
 import com.smartresume.ai.memory.AiConversationIdGenerator;
@@ -29,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class InterviewReportService {
@@ -69,14 +69,14 @@ public class InterviewReportService {
 
     private final InterviewSessionMapper interviewSessionMapper;
     private final AiChatService aiChatService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final InterviewSessionSupportService sessionSupportService;
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> emittersByInterviewId = new ConcurrentHashMap<>();
 
     public InterviewReportService(
         InterviewSessionMapper interviewSessionMapper,
         AiChatService aiChatService,
-        ObjectMapper objectMapper,
+        JsonMapper objectMapper,
         InterviewSessionSupportService sessionSupportService
     ) {
         this.interviewSessionMapper = interviewSessionMapper;

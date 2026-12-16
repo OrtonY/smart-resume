@@ -150,8 +150,9 @@ class InterviewAssistServiceTest {
             create table if not exists spring_ai_chat_memory (
                 conversation_id varchar(128) not null,
                 content text not null,
-                type varchar(10) not null,
-                timestamp timestamp not null
+                type varchar(10) not null check (type in ('USER', 'ASSISTANT', 'SYSTEM', 'TOOL')),
+                timestamp timestamp not null,
+                sequence_id bigint not null
             )
             """);
 

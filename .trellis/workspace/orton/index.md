@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 83
+- **Total Sessions**: 84
 - **Last Active**: 2026-12-16
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~808 | Active |
+| `journal-2.md` | ~844 | Active |
 | `journal-1.md` | ~1980 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 84 | 2026-12-16 | 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75） | `9341b49`, `5188816`, `9a29cc5`, `15045a0` | `feature/spring-boot-4-spring-ai-2-upgrade` |
 | 83 | 2026-12-16 | Docker 后端镜像双架构支持（PR #74） | `e3d6812`, `bbd84a8`, `2720455` | `feature/arm64-support` |
 | 82 | 2026-06-27 | Support configurable nginx domain | `7f6bd8d` | `codex/support-app-domain-nginx` |
 | 81 | 2026-06-16 | 修复模板 i18n 对象渲染错误 | `549ba42` | `develop` |
