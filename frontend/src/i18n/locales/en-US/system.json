@@ -30,6 +30,62 @@
       "failed": "Failed to change password"
     }
   },
+  "update": {
+    "title": "Version Update",
+    "currentVersion": "Current version",
+    "buildTime": "built at {{time}}",
+    "checkButton": "Check for Updates",
+    "checking": "Checking...",
+    "upToDate": "You are on the latest version {{version}}",
+    "updateAvailable": "New version available: {{version}}",
+    "publishedAt": "Published at: {{time}}",
+    "releaseNotes": "Release Notes",
+    "noReleaseNotes": "This release has no additional notes",
+    "releaseLink": "View Release page",
+    "updateButton": "Update",
+    "confirm": {
+      "title": "Update to {{version}}?",
+      "content": "The database and configuration (.env, docker-compose.yml, Nginx config) will be backed up before updating, and the service will be briefly unavailable during the update.\nOther settings in .env and the existing database data will not be changed. If the new version fails to start, the update is rolled back automatically.",
+      "ok": "Update",
+      "cancel": "Cancel"
+    },
+    "manual": {
+      "title": "Manual update required",
+      "description": "The host updater is not installed. Run the following command in the deployment directory on the server:",
+      "copy": "Copy command",
+      "copied": "Update command copied",
+      "copyFailed": "Copy failed. Please select and copy the text manually.",
+      "hint": "Run it from the deployment root. The script backs up the database and rolls back automatically on failure without touching database data."
+    },
+    "updater": {
+      "title": "Update progress",
+      "started": "Update request submitted. Waiting for the host updater...",
+      "pendingHint": "If nothing changes for a while, make sure smart-resume-updater.timer is installed and running on the host.",
+      "targetVersion": "Target version: {{version}}",
+      "failureHint": "Backups are stored under backup/ in the deployment directory and logs in backup/updater.log. The database is not rolled back automatically; use ./update.sh --restore-db if needed."
+    },
+    "states": {
+      "idle": "Idle",
+      "requested": "Requested",
+      "backing_up": "Backing up",
+      "pulling": "Pulling images",
+      "switching": "Switching version",
+      "verifying": "Verifying health",
+      "rolling_back": "Rolling back",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rolled_back": "Rolled back"
+    },
+    "messages": {
+      "checkFailed": "Failed to check for updates",
+      "requestFailed": "Failed to submit update request",
+      "statusFailed": "Failed to fetch update status",
+      "versionFailed": "Failed to fetch current version",
+      "succeeded": "Updated to {{version}}",
+      "failed": "Update failed. Check the update status and server logs for details.",
+      "rolledBack": "Update failed and was rolled back to the previous version"
+    }
+  },
   "errors": {
     "requestFailed": "Request failed"
   }

@@ -1,2 +1,9 @@
 .ace-tool/
 .env
+
+# 在线更新运行时状态（保留占位文件）
+update-state/*
+!update-state/.gitkeep
+
+# 更新前备份（数据库 dump、.env、compose 与 nginx 配置）
+backup/

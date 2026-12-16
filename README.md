@@ -240,6 +240,67 @@ Access the application at `http://localhost` by default, or at the `APP_DOMAIN`/
 
 **ARM64 hosts (Apple Silicon / ARM servers):** set `DOCKER_IMAGE_ARCH=arm64` in `.env` so the backend image is built with ARM64-compatible base images. The default value `x86` keeps the original x86_64 images, so x86_64 hosts need no change.
 
+### Online Updates
+
+Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.4}` while keeping `build:` for local and first-time builds.
+
+**Prerequisites**
+
+- Make the GHCR packages public (recommended), or log in on the server with a PAT that has `read:packages`: `docker login ghcr.io -u <github-user>`.
+- Keep the deployment directory and Compose project name unchanged. The default project name is the directory name; moving or renaming the directory creates new volumes and loses data.
+
+**Check and update from the UI**
+
+- Administrators see a "Version Update" card in System Settings with the current version, a "Check for Updates" button, release notes and an "Update" button.
+- In `manual` mode (the default when no host updater is installed), the Update button returns the command `./update.sh vX.Y.Z` to run on the server.
+- In `updater` mode (`update-state/updater.installed` marker file or `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`), the UI writes `update-state/request.json`, the host updater runs the same script and the UI polls the update status.
+
+**Run `update.sh` manually**
+
+```bash
+cd /path/to/smart-resume
+./update.sh v1.4.0            # pull images for the target version (omit tag to use GitHub latest release)
+./update.sh v1.4.0 --no-pull  # use images already present locally
+```
+
+The script locks `update-state/update.lock`, records the current `APP_VERSION`, the database container ID and the PostgreSQL volume name/CreatedAt, then backs up `.env`, `docker-compose.yml`, `docker/nginx/` and a `pg_dump --clean --if-exists` dump to `backup/pre-<tag>-<timestamp>/` (the latest 5 backups are kept). It changes only the `APP_VERSION=` line in `.env`, runs `docker compose pull` unless `--no-pull` is given, runs `docker compose up -d --no-build` (never `down -v`), recreates nginx so its upstreams resolve to the new backend/frontend containers, then verifies the database, backend `/actuator/health`, nginx `/health`, the proxied `/api/system/bootstrap` endpoint and frontend `/`, checks that the database container ID and PostgreSQL volume name/CreatedAt are unchanged, and writes `update-state/status.json`. On failure it restores `.env`, starts the previous version, refreshes nginx, waits for health and writes `rolled_back`; database data is not rolled back automatically.
+
+**Host updater (systemd timer)**
+
+```bash
+sudo ./updater/install-systemd.sh --dry-run   # preview generated units
+sudo ./updater/install-systemd.sh             # install and enable the 30s timer
+```
+
+The installer writes `smart-resume-updater.service` and `smart-resume-updater.timer`, creates `update-state/updater.installed` and makes `update-state` writable (`chmod 777`) by the backend container. Without systemd, use cron:
+
+```cron
+* * * * * cd /path/to/smart-resume && ./updater/updater.sh --once >> backup/updater.log 2>&1
+```
+
+**Restore a database backup (explicit and destructive)**
+
+```bash
+./update.sh --restore-db backup/pre-v1.4.0-20261216-100000/dump.sql.gz --yes
+```
+
+It first backs up the current database to `backup/pre-restore-<timestamp>.sql.gz`, stops the backend, restores the dump with `psql`, then starts the backend and waits for health. Without `--yes` interactive confirmation is required.
+
+**Hard rules and limitations**
+
+- Never run `docker compose down -v` and never delete the `postgres_data` volume.
+- Do not move or rename the deployment directory and do not change the Compose project name.
+- Updates only change the `APP_VERSION` line in `.env`; other `.env` values, SSL certificates, `docker-compose.override.yml` and local env files are preserved.
+- Updates replace images only. If a new release changes `docker-compose.yml` or the Nginx templates, apply those changes manually before updating.
+- `update-state/status.json` and `update-state/request.json` are stored in `update-state/`, mounted at `/app/update-state` in the backend container.
+- Local verification was performed in an isolated temporary directory/project with non-conflicting ports; ARM64 images and the GitHub Actions workflow are left to CI (see `.trellis/tasks/12-16-online-update/report.md`).
+
+**Release process (maintainers)**
+
+1. Bump the version in `backend/pom.xml`, `frontend/package.json` and `browser-extension/package.json`, then commit to `develop`.
+2. Tag the release (`git tag v1.4.0 && git push origin v1.4.0`) and create the GitHub Release.
+3. GitHub Actions builds and pushes backend `amd64`/`arm64` images plus the multi-arch frontend image to GHCR, then creates the backend `v1.4.0` multi-arch manifest.
+
 For detailed deployment instructions, see [Docker Deployment Guide](docker/README.md)
 
 ### Option B: One-command Script

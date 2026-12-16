@@ -240,6 +240,67 @@ docker-compose up -d
 
 **ARM64 主机（Apple Silicon / ARM 服务器）**：请在 `.env` 中设置 `DOCKER_IMAGE_ARCH=arm64`，后端将使用兼容 ARM64 的基础镜像构建。默认值 `x86` 保持原有 x86_64 镜像，x86_64 主机无需修改。
 
+### 在线更新
+
+推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.4}`，同时保留 `build:` 供本地与首次部署使用。
+
+**前置准备**
+
+- 建议将 GHCR 包设为 public；私有包需要在服务器登录：`docker login ghcr.io -u <github-user>`（使用带 `read:packages` 权限的 PAT）。
+- 不要修改部署目录名或 Compose 项目名。默认项目名等于目录名，移动/重命名目录会生成新数据卷并导致数据丢失。
+
+**在系统设置中检查与更新**
+
+- 管理员在“系统设置”中可见“版本更新”卡片：当前版本、“检查更新”按钮、更新说明与“更新”按钮。
+- `manual` 模式（未安装主机侧 updater 时的默认模式）：点击“更新”后展示需要在服务器执行的命令 `./update.sh vX.Y.Z`。
+- `updater` 模式（存在 `update-state/updater.installed` 标记文件或设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`）：界面写入 `update-state/request.json`，主机 updater 执行同一脚本，界面轮询更新状态。
+
+**手动执行 `update.sh`**
+
+```bash
+cd /path/to/smart-resume
+./update.sh v1.4.0            # 拉取目标版本镜像（省略 tag 则读取 GitHub 最新 Release）
+./update.sh v1.4.0 --no-pull  # 使用本地已有镜像
+```
+
+脚本会在 `update-state/update.lock` 加锁，记录当前 `APP_VERSION`、数据库容器 ID 以及 PostgreSQL 数据卷名与 CreatedAt，然后把 `.env`、`docker-compose.yml`、`docker/nginx/` 以及 `pg_dump --clean --if-exists` 数据库备份保存到 `backup/pre-<tag>-<时间>/`（保留最近 5 份）。随后只修改 `.env` 中的 `APP_VERSION=` 一行，执行 `docker compose pull`（`--no-pull` 时跳过）与 `docker compose up -d --no-build`（绝不执行 `down -v`），重建 nginx 以刷新上游容器地址，然后校验 database、backend `/actuator/health`、nginx `/health`、经 nginx 代理的 `/api/system/bootstrap` 与前端首页 `/` 均正常，并校验数据库容器 ID 与 PostgreSQL 数据卷名/CreatedAt 未变化，最后写入 `update-state/status.json`。失败时会恢复 `.env`、启动旧版本并刷新 nginx、等待健康并写入 `rolled_back`；不会自动回滚数据库数据。
+
+**主机侧 updater（systemd timer）**
+
+```bash
+sudo ./updater/install-systemd.sh --dry-run   # 预览将要生成的 unit
+sudo ./updater/install-systemd.sh             # 安装并启用 30 秒轮询 timer
+```
+
+安装脚本会生成 `smart-resume-updater.service` 与 `smart-resume-updater.timer`，创建 `update-state/updater.installed`，并把 `update-state` 权限设为 `chmod 777` 以便后端容器写入请求。无 systemd 时可使用 cron：
+
+```cron
+* * * * * cd /path/to/smart-resume && ./updater/updater.sh --once >> backup/updater.log 2>&1
+```
+
+**恢复数据库备份（显式、破坏性操作）**
+
+```bash
+./update.sh --restore-db backup/pre-v1.4.0-20261216-100000/dump.sql.gz --yes
+```
+
+恢复前会先把当前数据库备份到 `backup/pre-restore-<时间>.sql.gz`，然后停止 backend，使用 `psql` 恢复指定 dump，最后重新启动 backend 并等待健康检查。未传 `--yes` 时需要交互输入确认。
+
+**硬规则与限制**
+
+- 绝不执行 `docker compose down -v`，绝不删除 `postgres_data` 数据卷。
+- 不要移动/重命名部署目录，也不要修改 Compose 项目名。
+- 更新只修改 `.env` 中的 `APP_VERSION` 一行；`.env` 其他配置、SSL 证书、`docker-compose.override.yml` 与本地 env 文件都会保留。
+- 更新只替换镜像；如果新版本修改了 `docker-compose.yml` 或 Nginx 模板，需要手动同步后再更新。
+- `update-state/status.json` 与 `update-state/request.json` 位于 `update-state/`（容器内挂载为 `/app/update-state`）。
+- 本地验证在隔离的临时目录/项目中完成（详见 `.trellis/tasks/12-16-online-update/report.md`）；ARM64 镜像与 GitHub Actions 流程交由 CI 验证。
+
+**发布流程（维护者）**
+
+1. 更新 `backend/pom.xml`、`frontend/package.json`、`browser-extension/package.json` 中的版本号并提交到 `develop`。
+2. 打标签并推送（`git tag v1.4.0 && git push origin v1.4.0`），创建 GitHub Release。
+3. GitHub Actions 构建并推送 backend 的 `amd64`/`arm64` 镜像与 frontend 多架构镜像到 GHCR，并生成 backend 的 `v1.4.0` 多架构 manifest。
+
 详细部署说明请查看 [Docker 部署指南](docker/README.md)
 
 ### 方式 B：一键脚本

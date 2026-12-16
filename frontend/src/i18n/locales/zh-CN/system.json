@@ -30,6 +30,62 @@
       "failed": "修改密码失败"
     }
   },
+  "update": {
+    "title": "版本更新",
+    "currentVersion": "当前版本",
+    "buildTime": "构建于 {{time}}",
+    "checkButton": "检查更新",
+    "checking": "检查中...",
+    "upToDate": "已是最新版本 {{version}}",
+    "updateAvailable": "发现新版本 {{version}}",
+    "publishedAt": "发布时间：{{time}}",
+    "releaseNotes": "更新说明",
+    "noReleaseNotes": "该版本没有附加更新说明",
+    "releaseLink": "查看 Release 页面",
+    "updateButton": "更新",
+    "confirm": {
+      "title": "确认更新到 {{version}}？",
+      "content": "更新前会自动备份数据库与配置（.env、docker-compose.yml、Nginx 配置），更新期间服务会短暂不可用。\n更新不会改动 .env 中的其他配置，也不会改动现有数据库数据；如果新版本启动失败，会自动回滚到当前版本。",
+      "ok": "确认更新",
+      "cancel": "取消"
+    },
+    "manual": {
+      "title": "需要手动执行更新",
+      "description": "当前未安装主机侧 updater，请在服务器部署目录执行以下命令完成更新：",
+      "copy": "复制命令",
+      "copied": "已复制更新命令",
+      "copyFailed": "复制失败，请手动选择文本复制",
+      "hint": "请在部署根目录执行；脚本会自动备份数据库并在失败时回滚，不会改动数据库数据。"
+    },
+    "updater": {
+      "title": "更新进度",
+      "started": "已提交更新请求，正在等待主机 updater 处理...",
+      "pendingHint": "如果长时间没有变化，请确认主机已安装并启动 smart-resume-updater.timer。",
+      "targetVersion": "目标版本：{{version}}",
+      "failureHint": "备份文件位于部署目录的 backup/ 目录，更新日志见 backup/updater.log；数据库不会自动回滚，如需恢复请使用 ./update.sh --restore-db。"
+    },
+    "states": {
+      "idle": "空闲",
+      "requested": "已提交请求",
+      "backing_up": "备份中",
+      "pulling": "拉取镜像中",
+      "switching": "切换版本中",
+      "verifying": "验证健康状态中",
+      "rolling_back": "回滚中",
+      "succeeded": "更新成功",
+      "failed": "更新失败",
+      "rolled_back": "已回滚到旧版本"
+    },
+    "messages": {
+      "checkFailed": "检查更新失败",
+      "requestFailed": "提交更新请求失败",
+      "statusFailed": "获取更新状态失败",
+      "versionFailed": "获取当前版本失败",
+      "succeeded": "已更新到 {{version}}",
+      "failed": "更新失败，详情请查看更新状态与服务器日志",
+      "rolledBack": "更新失败，已自动回滚到旧版本"
+    }
+  },
   "errors": {
     "requestFailed": "请求失败"
   }
