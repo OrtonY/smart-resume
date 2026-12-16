@@ -1,0 +1,34 @@
+{
+    "id":  "langchain4j-evaluation",
+    "name":  "langchain4j-evaluation",
+    "title":  "LangChain4j 评估：是否比 AgentScope 更适合本项目",
+    "description":  "",
+    "status":  "in_progress",
+    "dev_type":  null,
+    "scope":  null,
+    "package":  null,
+    "priority":  "P2",
+    "creator":  "orton",
+    "assignee":  "orton",
+    "createdAt":  "2026-12-16",
+    "completedAt":  null,
+    "branch":  null,
+    "base_branch":  "feature/spring-boot-4-spring-ai-2-upgrade",
+    "worktree_path":  null,
+    "commit":  null,
+    "pr_url":  null,
+    "subtasks":  [
+
+                 ],
+    "children":  [
+
+                 ],
+    "parent":  null,
+    "relatedFiles":  [
+
+                     ],
+    "notes":  "",
+    "meta":  {
+
+             }
+}

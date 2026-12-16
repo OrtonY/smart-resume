@@ -10,8 +10,6 @@ import java.util.Map;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.ai.retry.RetryUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -32,19 +30,15 @@ public class OpenAiChatModelProvider implements ChatModelProvider {
 
     @Override
     public ChatModel createChatModel(AiConfigurationEntity config) {
-        String baseUrl = resolveBaseUrl(config.getBaseUrl());
-        OpenAiApi openAiApi = OpenAiApi.builder()
+        String baseUrl = resolveApiBaseUrl(config.getBaseUrl());
+        OpenAiChatOptions options = OpenAiChatOptions.builder()
             .baseUrl(baseUrl)
             .apiKey(config.getApiKey())
-            .build();
-        OpenAiChatOptions options = OpenAiChatOptions.builder()
             .model(config.getModelName())
             .temperature(0.3)
             .build();
         return OpenAiChatModel.builder()
-            .openAiApi(openAiApi)
-            .defaultOptions(options)
-            .retryTemplate(RetryUtils.DEFAULT_RETRY_TEMPLATE)
+            .options(options)
             .observationRegistry(ObservationRegistry.NOOP)
             .build();
     }
@@ -91,5 +85,16 @@ public class OpenAiChatModelProvider implements ChatModelProvider {
 
     private String resolveBaseUrl(String baseUrl) {
         return (baseUrl == null || baseUrl.isBlank()) ? DEFAULT_BASE_URL : baseUrl.trim();
+    }
+
+    /**
+     * Spring AI 2.x delegates to the OpenAI Java SDK, which appends
+     * {@code /chat/completions} directly to the configured base URL. Spring AI 1.x
+     * appended {@code /v1/chat/completions} to the configured host, so normalize the
+     * base URL to keep existing configurations pointing to the same endpoint.
+     */
+    private String resolveApiBaseUrl(String baseUrl) {
+        String normalized = resolveBaseUrl(baseUrl).replaceAll("/+$", "");
+        return normalized.endsWith("/v1") ? normalized : normalized + "/v1";
     }
 }

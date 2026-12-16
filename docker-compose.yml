@@ -26,9 +26,12 @@ services:
 
   # Spring Boot 后端
   backend:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.5}
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # x86 (default) keeps the original x86_64 images; set DOCKER_IMAGE_ARCH=arm64 on ARM hosts
+      target: ${DOCKER_IMAGE_ARCH:-x86}
       args:
         MAVEN_OPTS: "-Dmaven.repo.local=/root/.m2/repository"
     container_name: smart-resume-backend
@@ -40,12 +43,16 @@ services:
       SMART_RESUME_DB_PASSWORD: ${DB_PASSWORD:-postgres}
       SMART_RESUME_BACKEND_PORT: 8080
       SMART_RESUME_TOKEN_SECRET: ${TOKEN_SECRET:-change-me-in-production}
+      SMART_RESUME_UPDATE_STATE_DIR: /app/update-state
+      SMART_RESUME_UPDATE_GITHUB_REPO: ${UPDATE_GITHUB_REPO:-OrtonY/smart-resume}
+      SMART_RESUME_UPDATE_WEB_BASE_URL: ${UPDATE_GITHUB_WEB_BASE_URL:-https://github.com}
       JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1024m -XX:+UseG1GC}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:
       - backend_logs:/app/logs
       - maven_cache:/root/.m2
+      - ./update-state:/app/update-state
     networks:
       - smart-resume-network
     depends_on:
@@ -60,6 +67,7 @@ services:
 
   # React 前端
   frontend:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-frontend:${APP_VERSION:-v1.3.5}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -102,7 +110,7 @@ services:
       - frontend
       - backend
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "5", "http://localhost/health"]
       interval: 30s
       timeout: 10s
       retries: 3

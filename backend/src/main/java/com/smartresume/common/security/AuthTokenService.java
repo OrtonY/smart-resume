@@ -1,7 +1,5 @@
 package com.smartresume.common.security;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.common.exception.AppException;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
@@ -14,16 +12,18 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AuthTokenService {
 
     private static final String HMAC_SHA_256 = "HmacSHA256";
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final AuthTokenProperties properties;
 
-    public AuthTokenService(ObjectMapper objectMapper, AuthTokenProperties properties) {
+    public AuthTokenService(JsonMapper objectMapper, AuthTokenProperties properties) {
         this.objectMapper = objectMapper;
         this.properties = properties;
     }
@@ -64,7 +64,7 @@ public class AuthTokenService {
                 throw AppException.of(HttpStatus.UNAUTHORIZED, "error.auth.tokenExpired");
             }
             return tokenPayload;
-        } catch (JsonProcessingException | IllegalArgumentException exception) {
+        } catch (JacksonException | IllegalArgumentException exception) {
             throw AppException.of(HttpStatus.UNAUTHORIZED, "error.auth.tokenUndecodable");
         }
     }
@@ -73,7 +73,7 @@ public class AuthTokenService {
         try {
             String json = objectMapper.writeValueAsString(payload);
             return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to serialize access token payload", exception);
         }
     }

@@ -2,13 +2,13 @@ package com.smartresume.resume.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.resume.dto.ResumeDtos.PersonalInfo;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class PersonalInfoDeserializationTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     @Test
     void deserializesLegacyJsonWithoutAgeField() throws Exception {

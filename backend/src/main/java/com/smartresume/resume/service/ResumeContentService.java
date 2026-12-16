@@ -1,7 +1,5 @@
 package com.smartresume.resume.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.dto.AiDtos;
 import com.smartresume.resume.domain.ResumeEntity;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -12,7 +10,6 @@ import com.smartresume.resume.dto.ResumeDtos;
 import com.smartresume.resume.dto.ResumeDtos.ResumeContentPayload;
 import com.smartresume.resume.dto.ResumeDtos.ResumeLayoutPayload;
 import com.smartresume.resume.mapper.ResumeSectionMapper;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -23,6 +20,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ResumeContentService {
@@ -49,9 +48,9 @@ public class ResumeContentService {
     );
 
     private final ResumeSectionMapper resumeSectionMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public ResumeContentService(ResumeSectionMapper resumeSectionMapper, ObjectMapper objectMapper) {
+    public ResumeContentService(ResumeSectionMapper resumeSectionMapper, JsonMapper objectMapper) {
         this.resumeSectionMapper = resumeSectionMapper;
         this.objectMapper = objectMapper;
     }
@@ -179,7 +178,7 @@ public class ResumeContentService {
         }
         try {
             return normalizeLayout(objectMapper.readValue(json, ResumeLayoutPayload.class));
-        } catch (IOException exception) {
+        } catch (JacksonException exception) {
             return defaultLayout();
         }
     }
@@ -200,7 +199,7 @@ public class ResumeContentService {
     public String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.resume.contentSerializeFailed");
         }
     }
@@ -227,7 +226,7 @@ public class ResumeContentService {
         }
         try {
             return objectMapper.readerForListOf(itemClass).readValue(json);
-        } catch (IOException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.resume.sectionParseFailed");
         }
     }
@@ -238,7 +237,7 @@ public class ResumeContentService {
         }
         try {
             return objectMapper.readValue(json, targetClass);
-        } catch (IOException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.resume.contentParseFailed");
         }
     }

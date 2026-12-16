@@ -1,7 +1,5 @@
 package com.smartresume.share.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.common.security.AuthTokenProperties;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +12,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ShareTokenService {
@@ -21,10 +21,10 @@ public class ShareTokenService {
     private static final String HMAC_SHA_256 = "HmacSHA256";
     private static final Duration TOKEN_VALIDITY = Duration.ofHours(24);
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final AuthTokenProperties properties;
 
-    public ShareTokenService(ObjectMapper objectMapper, AuthTokenProperties properties) {
+    public ShareTokenService(JsonMapper objectMapper, AuthTokenProperties properties) {
         this.objectMapper = objectMapper;
         this.properties = properties;
     }
@@ -69,7 +69,7 @@ public class ShareTokenService {
             }
 
             return payload;
-        } catch (JsonProcessingException | IllegalArgumentException exception) {
+        } catch (JacksonException | IllegalArgumentException exception) {
             throw AppException.of(HttpStatus.FORBIDDEN, "error.share.tokenInvalid");
         }
     }
@@ -78,7 +78,7 @@ public class ShareTokenService {
         try {
             String json = objectMapper.writeValueAsString(payload);
             return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to serialize share token payload", exception);
         }
     }

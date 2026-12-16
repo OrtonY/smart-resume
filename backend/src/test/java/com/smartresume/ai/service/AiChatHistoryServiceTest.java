@@ -7,8 +7,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.domain.AiChatConversationEntity;
 import com.smartresume.ai.domain.AiChatSuggestionEntity;
 import com.smartresume.ai.mapper.AiChatConversationMapper;
@@ -23,6 +21,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class AiChatHistoryServiceTest {
@@ -42,7 +42,7 @@ class AiChatHistoryServiceTest {
     @Mock
     private ResumeService resumeService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
     private AiChatHistoryService aiChatHistoryService;
 
     @BeforeEach

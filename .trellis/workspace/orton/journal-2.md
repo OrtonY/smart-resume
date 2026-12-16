@@ -771,3 +771,145 @@ Support changing the deployed domain through .env and Docker Compose nginx templ
 ### Next Steps
 
 - None - task complete
+
+
+## Session 83: Docker 后端镜像双架构支持（PR #74）
+
+**Date**: 2026-12-16
+**Task**: Docker 后端镜像双架构支持（PR #74）
+**Branch**: `feature/arm64-support`
+
+### Summary
+
+后台 Docker 基础镜像通过 DOCKER_IMAGE_ARCH（默认 x86）在 x86_64 原镜像与 arm64 temurin 镜像间切换；compose 传 target；补充 README/docs；更新 PR #74 并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e3d6812` | (see git log) |
+| `bbd84a8` | (see git log) |
+| `2720455` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 84: 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75）
+
+**Date**: 2026-12-16
+**Task**: 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75）
+**Branch**: `feature/spring-boot-4-spring-ai-2-upgrade`
+
+### Summary
+
+升级到 Spring Boot 4.2.0 + Spring AI 2.1.0，移除未用的 Spring AI Alibaba BOM；Jackson 2→3、springboot4-dotenv、MyBatis-Flex Boot4 starter、Flyway starter；Spring AI 2.1 provider/记忆适配并改用标准 chat memory schema（V30 迁移加 sequence_id），远程库应用并验证；新增 backend 规范文档并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9341b49` | (see git log) |
+| `5188816` | (see git log) |
+| `9a29cc5` | (see git log) |
+| `15045a0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 85: 在线版本更新：检查更新 + 安全更新流程（PR #76）
+
+**Date**: 2026-12-16
+**Task**: 在线版本更新：检查更新 + 安全更新流程（PR #76）
+**Branch**: `feature/online-update`
+
+### Summary
+
+实现阶段1+阶段2：后端 build-info + admin-only 更新检查/请求/状态接口；前端系统设置 admin 版本更新卡片；Compose 用 GHCR 预构建镜像 tag + release-images workflow（x86/arm64）；update.sh（备份 .env/nginx/ssl + pg_dump、仅改 APP_VERSION、pull + up -d --no-build、健康与数据卷校验、失败回滚、--restore-db）；updater systemd/cron；隔离 Docker 演练通过；新增规范并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `81fafc8` | (see git log) |
+| `3eb6810` | (see git log) |
+| `885144e` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 86: Update check via releases/latest redirect, rate-limit backoff, and update card layout
+
+**Date**: 2026-12-16
+**Task**: Update check via releases/latest redirect, rate-limit backoff, and update card layout
+**Branch**: `feature/update-redirect-rate-limit-ui`
+
+### Summary
+
+Switched backend SystemUpdateService and update.sh from the GitHub REST releases API to parsing the Location header of GET https://github.com/<repo>/releases/latest (301/302/303/307/308, relative/absolute paths); removed GitHub token/api-base config in favor of SMART_RESUME_UPDATE_WEB_BASE_URL. Added in-memory rate-limit window honoring Retry-After (seconds/HTTP-date) and x-ratelimit-reset with 60s fallback, returning cached results or 429 while limited (force included). Moved single-line update check alerts beside the Check for Updates button with matching 32px height. Updated SystemUpdateServiceTest (148 backend tests total), README/docs and .trellis/spec/backend/online-update.md.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d182ab2` | (see git log) |
+| `0208fc4` | (see git log) |
+| `c41ac2e` | (see git log) |
+| `6e63d5f` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

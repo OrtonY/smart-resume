@@ -5,12 +5,12 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.14</version>
+		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.smartresume</groupId>
 	<artifactId>backend</artifactId>
-	<version>1.3.4</version>
+	<version>1.3.5</version>
 	<name>smart-resume-backend</name>
 	<description>Smart Resume Backend</description>
 	<url/>
@@ -28,9 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
-		<mybatis-flex.version>1.11.7</mybatis-flex.version>
-		<spring-ai.version>1.1.7</spring-ai.version>
-		<spring-ai-alibaba.version>1.1.2.2</spring-ai-alibaba.version>
+		<mybatis-flex.version>1.11.8</mybatis-flex.version>
+		<spring-ai.version>2.1.0</spring-ai.version>
 		<dotenv.version>5.1.0</dotenv.version>
 		<playwright.version>1.60.0</playwright.version>
 		<pdfbox.version>3.0.7</pdfbox.version>
@@ -43,13 +42,6 @@
 				<groupId>org.springframework.ai</groupId>
 				<artifactId>spring-ai-bom</artifactId>
 				<version>${spring-ai.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-			<dependency>
-				<groupId>com.alibaba.cloud.ai</groupId>
-				<artifactId>spring-ai-alibaba-bom</artifactId>
-				<version>${spring-ai-alibaba.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>
@@ -90,7 +82,7 @@
 		</dependency>
 		<dependency>
 			<groupId>com.mybatis-flex</groupId>
-			<artifactId>mybatis-flex-spring-boot3-starter</artifactId>
+			<artifactId>mybatis-flex-spring-boot4-starter</artifactId>
 			<version>${mybatis-flex.version}</version>
 		</dependency>
 		<dependency>
@@ -121,8 +113,8 @@
 			<version>${commonmark.version}</version>
 		</dependency>
 		<dependency>
-			<groupId>org.flywaydb</groupId>
-			<artifactId>flyway-core</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>
@@ -155,7 +147,7 @@
 		</dependency>
 		<dependency>
 			<groupId>me.paulschwarz</groupId>
-			<artifactId>springboot3-dotenv</artifactId>
+			<artifactId>springboot4-dotenv</artifactId>
 			<version>${dotenv.version}</version>
 		</dependency>
 		<dependency>
@@ -183,6 +175,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

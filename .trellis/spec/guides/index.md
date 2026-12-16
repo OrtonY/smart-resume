@@ -24,6 +24,7 @@ These guides help you **ask the right questions before coding**.
 | [Git Branching Workflow Guide](./git-branching-workflow.md) | Keep development on `develop` and protect release flow | When creating branches, merging work, or preparing a release |
 | [Code Reuse Thinking Guide](./code-reuse-thinking-guide.md) | Identify patterns and reduce duplication | When you notice repeated patterns |
 | [Cross-Layer Thinking Guide](./cross-layer-thinking-guide.md) | Think through data flow across layers | Features spanning multiple layers |
+| [Docker Deployment Guide](./docker-deployment.md) | Docker base image architecture switching (default x86, optional arm64) | When changing Dockerfiles, compose build args or deployment config |
 
 ---
 

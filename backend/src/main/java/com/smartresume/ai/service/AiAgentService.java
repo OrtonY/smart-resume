@@ -1,7 +1,5 @@
 package com.smartresume.ai.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.domain.AiChatStyle;
 import com.smartresume.ai.dto.AiDtos;
 import com.smartresume.ai.dto.AiDtos.AiChatEvent;
@@ -21,6 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AiAgentService {
@@ -115,14 +115,14 @@ public class AiAgentService {
     private final AiChatHistoryService aiChatHistoryService;
     private final ResumeLookupService resumeLookupService;
     private final ResumeContentService resumeContentService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public AiAgentService(
         AiChatService aiChatService,
         AiChatHistoryService aiChatHistoryService,
         ResumeLookupService resumeLookupService,
         ResumeContentService resumeContentService,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.aiChatService = aiChatService;
         this.aiChatHistoryService = aiChatHistoryService;
@@ -279,7 +279,7 @@ public class AiAgentService {
             // Validate it's parseable as AiResumeSuggestionPlan
             objectMapper.readValue(rawJson, AiResumeSuggestionPlan.class);
             return rawJson;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to parse suggestion JSON (conversationId={}): {}", conversationId, e.getMessage());
             return EMPTY_SUGGESTIONS_JSON;
         }

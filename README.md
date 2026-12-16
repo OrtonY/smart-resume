@@ -238,6 +238,70 @@ Or run the deployment helper, which creates `.env` when needed, checks ports and
 
 Access the application at `http://localhost` by default, or at the `APP_DOMAIN`/HTTPS URL configured in `.env`.
 
+**ARM64 hosts (Apple Silicon / ARM servers):** set `DOCKER_IMAGE_ARCH=arm64` in `.env` so the backend image is built with ARM64-compatible base images. The default value `x86` keeps the original x86_64 images, so x86_64 hosts need no change.
+
+### Online Updates
+
+Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The same workflow automatically creates the GitHub Release with generated release notes once the images and manifest are published. The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.5}` while keeping `build:` for local and first-time builds.
+
+**Prerequisites**
+
+- Make the GHCR packages public (recommended), or log in on the server with a PAT that has `read:packages`: `docker login ghcr.io -u <github-user>`.
+- Keep the deployment directory and Compose project name unchanged. The default project name is the directory name; moving or renaming the directory creates new volumes and loses data.
+
+**Check and update from the UI**
+
+- Administrators see a "Version Update" card in System Settings with the current version, a "Check for Updates" button, release notes and an "Update" button.
+- Update checks request `https://github.com/<repo>/releases/latest` and parse the redirect `Location` for the latest tag (override with `SMART_RESUME_UPDATE_WEB_BASE_URL`, default `https://github.com`; no token needed). When GitHub rate-limits the check (`Retry-After` / `x-ratelimit-reset`), the backend waits for the reset window, skips further requests and returns cached data or a friendly retry message.
+- In `manual` mode (the default when no host updater is installed), the Update button returns the command `./update.sh vX.Y.Z` to run on the server.
+- In `updater` mode (`update-state/updater.installed` marker file or `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`), the UI writes `update-state/request.json`, the host updater runs the same script and the UI polls the update status.
+
+**Run `update.sh` manually**
+
+```bash
+cd /path/to/smart-resume
+./update.sh v1.4.0            # pull images for the target version (omit tag to resolve the latest GitHub release redirect)
+./update.sh v1.4.0 --no-pull  # use images already present locally
+```
+
+The script locks `update-state/update.lock`, records the current `APP_VERSION`, the database container ID and the PostgreSQL volume name/CreatedAt, then backs up `.env`, `docker-compose.yml`, `docker/nginx/` and a `pg_dump --clean --if-exists` dump to `backup/pre-<tag>-<timestamp>/` (the latest 5 backups are kept). It changes only the `APP_VERSION=` line in `.env`, runs `docker compose pull` unless `--no-pull` is given, runs `docker compose up -d --no-build` (never `down -v`), recreates nginx so its upstreams resolve to the new backend/frontend containers, then verifies the database, backend `/actuator/health`, nginx `/health`, the proxied `/api/system/bootstrap` endpoint and frontend `/`, checks that the database container ID and PostgreSQL volume name/CreatedAt are unchanged, and writes `update-state/status.json`. On failure it restores `.env`, starts the previous version, refreshes nginx, waits for health and writes `rolled_back`; database data is not rolled back automatically.
+
+**Host updater (systemd timer)**
+
+```bash
+sudo ./updater/install-systemd.sh --dry-run   # preview generated units
+sudo ./updater/install-systemd.sh             # install and enable the 30s timer
+```
+
+The installer writes `smart-resume-updater.service` and `smart-resume-updater.timer`, creates `update-state/updater.installed` and makes `update-state` writable (`chmod 777`) by the backend container. Without systemd, use cron:
+
+```cron
+* * * * * cd /path/to/smart-resume && ./updater/updater.sh --once >> backup/updater.log 2>&1
+```
+
+**Restore a database backup (explicit and destructive)**
+
+```bash
+./update.sh --restore-db backup/pre-v1.4.0-20261216-100000/dump.sql.gz --yes
+```
+
+It first backs up the current database to `backup/pre-restore-<timestamp>.sql.gz`, stops the backend, restores the dump with `psql`, then starts the backend and waits for health. Without `--yes` interactive confirmation is required.
+
+**Hard rules and limitations**
+
+- Never run `docker compose down -v` and never delete the `postgres_data` volume.
+- Do not move or rename the deployment directory and do not change the Compose project name.
+- Updates only change the `APP_VERSION` line in `.env`; other `.env` values, SSL certificates, `docker-compose.override.yml` and local env files are preserved.
+- Updates replace images only. If a new release changes `docker-compose.yml` or the Nginx templates, apply those changes manually before updating.
+- `update-state/status.json` and `update-state/request.json` are stored in `update-state/`, mounted at `/app/update-state` in the backend container.
+- Local verification was performed in an isolated temporary directory/project with non-conflicting ports; ARM64 images and the GitHub Actions workflow are left to CI (see `.trellis/tasks/12-16-online-update/report.md`).
+
+**Release process (maintainers)**
+
+1. Bump the version in `backend/pom.xml`, `frontend/package.json` and `browser-extension/package.json` (including lockfiles and the default `APP_VERSION` examples), then merge the change into `develop`.
+2. Open and merge a release PR from `develop` to `master` (`Release vX.Y.Z`), then tag the release commit (`git tag v1.4.0 && git push origin v1.4.0`).
+3. Pushing the tag triggers GitHub Actions: it builds and pushes the backend `amd64`/`arm64` images plus the multi-arch frontend image to GHCR, creates the backend `v1.4.0` multi-arch manifest, and automatically creates the GitHub Release with generated release notes once all image jobs succeed.
+
 For detailed deployment instructions, see [Docker Deployment Guide](docker/README.md)
 
 ### Option B: One-command Script

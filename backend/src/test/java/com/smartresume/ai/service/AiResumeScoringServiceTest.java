@@ -9,7 +9,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.domain.AiResumeScoreEntity;
 import com.smartresume.ai.dto.AiDtos.AiResumeContent;
 import com.smartresume.ai.dto.AiDtos.AiBulletRewriteRequest;
@@ -43,6 +42,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class AiResumeScoringServiceTest {
@@ -60,7 +60,7 @@ class AiResumeScoringServiceTest {
     private AiResumeScoreMapper aiResumeScoreMapper;
 
     private AiResumeScoringService service;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     @BeforeEach
     void setUp() {

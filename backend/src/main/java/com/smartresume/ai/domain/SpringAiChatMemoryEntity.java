@@ -10,6 +10,7 @@ public class SpringAiChatMemoryEntity {
     private String content;
     private String type;
     private LocalDateTime timestamp;
+    private Long sequenceId;
 
     public String getConversationId() {
         return conversationId;
@@ -41,5 +42,13 @@ public class SpringAiChatMemoryEntity {
 
     public void setTimestamp(LocalDateTime timestamp) {
         this.timestamp = timestamp;
+    }
+
+    public Long getSequenceId() {
+        return sequenceId;
+    }
+
+    public void setSequenceId(Long sequenceId) {
+        this.sequenceId = sequenceId;
     }
 }

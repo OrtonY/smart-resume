@@ -1,7 +1,5 @@
 package com.smartresume.interview.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.interview.domain.InterviewQuestionBankEntity;
 import com.smartresume.interview.domain.InterviewQuestionEntity;
 import com.smartresume.interview.domain.InterviewSessionEntity;
@@ -16,6 +14,8 @@ import java.util.concurrent.ConcurrentMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class InterviewQuestionBankSamplingService {
@@ -24,13 +24,13 @@ public class InterviewQuestionBankSamplingService {
 
     private final InterviewQuestionBankService questionBankService;
     private final InterviewQuestionMapper questionMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final ConcurrentMap<String, Set<String>> usedQuestionIdsBySession = new ConcurrentHashMap<>();
 
     public InterviewQuestionBankSamplingService(
         InterviewQuestionBankService questionBankService,
         InterviewQuestionMapper questionMapper,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.questionBankService = questionBankService;
         this.questionMapper = questionMapper;

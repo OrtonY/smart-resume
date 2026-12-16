@@ -8,8 +8,9 @@ spring:
     driver-class-name: org.postgresql.Driver
   jackson:
     time-zone: Asia/Shanghai
-    serialization:
-      write-dates-as-timestamps: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -32,3 +33,10 @@ app:
   auth:
     token-secret: ${SMART_RESUME_TOKEN_SECRET:smart-resume-dev-secret-change-me}
     token-validity-days: 30
+  update:
+    github-repo: ${SMART_RESUME_UPDATE_GITHUB_REPO:OrtonY/smart-resume}
+    web-base-url: ${SMART_RESUME_UPDATE_WEB_BASE_URL:https://github.com}
+    state-dir: ${SMART_RESUME_UPDATE_STATE_DIR:./update-state}
+    cache-minutes: ${SMART_RESUME_UPDATE_CACHE_MINUTES:10}
+    timeout-seconds: ${SMART_RESUME_UPDATE_TIMEOUT_SECONDS:5}
+    updater-enabled: ${SMART_RESUME_UPDATE_UPDATER_ENABLED:}

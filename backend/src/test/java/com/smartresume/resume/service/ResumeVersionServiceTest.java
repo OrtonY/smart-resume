@@ -8,7 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.common.security.CurrentUserContext;
 import com.smartresume.resume.domain.ResumeEntity;
@@ -30,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ResumeVersionServiceTest {
@@ -64,9 +64,9 @@ class ResumeVersionServiceTest {
             resumeLookupService,
             resumeContentService,
             templateCatalogService,
-            new ObjectMapper()
+            new JsonMapper()
         );
-        lenient().when(resumeContentService.toJson(any())).thenAnswer(invocation -> new ObjectMapper().writeValueAsString(invocation.getArgument(0)));
+        lenient().when(resumeContentService.toJson(any())).thenAnswer(invocation -> new JsonMapper().writeValueAsString(invocation.getArgument(0)));
     }
 
     @AfterEach
