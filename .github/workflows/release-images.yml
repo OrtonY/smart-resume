@@ -111,3 +111,28 @@ jobs:
             -t ghcr.io/${{ steps.prep.outputs.owner }}/smart-resume-backend:${{ github.ref_name }} \
             ghcr.io/${{ steps.prep.outputs.owner }}/smart-resume-backend:${{ github.ref_name }}-amd64 \
             ghcr.io/${{ steps.prep.outputs.owner }}/smart-resume-backend:${{ github.ref_name }}-arm64
+
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+      - manifest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --generate-notes \
+              --verify-tag
+          fi

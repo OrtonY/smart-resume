@@ -257,18 +257,19 @@ docker volume inspect smart-resume_postgres_data
 
 ### 发布流程（维护者）
 
-1. 修改版本号：`backend/pom.xml`、`frontend/package.json`、`browser-extension/package.json`，提交到 `develop`。
-2. 打标签并推送：`git tag v1.4.0 && git push origin v1.4.0`，并在 GitHub 创建 Release。
+1. 在专用分支修改版本号：`backend/pom.xml`、`frontend/package.json`、`browser-extension/package.json`（同步更新 lockfile 与默认 `APP_VERSION` 示例），合并到 `develop` 后，再通过 `develop` → `master` 的发布 PR 合并到 `master`。
+2. 在发布提交上打标签并推送：`git tag v1.4.0 && git push origin v1.4.0`。
 3. GitHub Actions（`.github/workflows/release-images.yml`）会在 tag 推送时构建并推送镜像到 GHCR：
    - `ghcr.io/ortony/smart-resume-backend:v1.4.0`（多架构 manifest，包含 `-amd64` / `-arm64`）
    - `ghcr.io/ortony/smart-resume-frontend:v1.4.0`（linux/amd64 + linux/arm64）
+   全部镜像与 manifest 成功后，工作流会自动创建 GitHub Release 并生成发布说明，无需手动创建 Release。
 4. GHCR 包设为 **public**（推荐），或在服务器上执行 `docker login ghcr.io -u <github-user>`（PAT 需 `read:packages` 权限）；GitHub Actions 使用内置 `GITHUB_TOKEN`（需要 `packages: write`）。
 
 `.env` 中与更新/镜像相关的配置：
 
 | 配置项 | 说明 | 默认值 |
 |--------|------|--------|
-| `APP_VERSION` | 当前运行版本，也是 Compose 使用的镜像 tag | `v1.3.4` |
+| `APP_VERSION` | 当前运行版本，也是 Compose 使用的镜像 tag | `v1.3.5` |
 | `IMAGE_REGISTRY` | 镜像仓库地址 | `ghcr.io` |
 | `UPDATE_GITHUB_REPO` | 检查更新使用的 GitHub 仓库 | `OrtonY/smart-resume` |
 | `UPDATE_GITHUB_WEB_BASE_URL` | 检查更新访问的 GitHub 网页地址 | `https://github.com` |
