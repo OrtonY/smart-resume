@@ -55,7 +55,7 @@ usage() {
   ./update.sh --restore-db <dump.sql.gz> [--yes]
 
 参数:
-  tag                 目标版本标签，格式必须为 vX.Y.Z（例如 v1.4.0）；省略时从 GitHub 最新 Release 获取
+  tag                 目标版本标签，格式必须为 vX.Y.Z（例如 v1.4.0）；省略时请求 GitHub releases/latest 并解析重定向得到最新 tag
   --no-pull           跳过 docker compose pull，直接使用本地已有镜像
   --yes               非交互确认（updater 自动调用及 --restore-db 时使用）
   --restore-db FILE   显式恢复数据库模式：先备份当前数据库，停止 backend，恢复 dump，再启动并验证健康
@@ -65,7 +65,7 @@ usage() {
   - 必须在部署根目录（含 .env 与 docker-compose.yml）执行
   - 更新只替换 APP_VERSION 行，不修改 .env 其他配置，不改动数据库卷，也绝不执行 down -v
   - 更新前备份到 backup/pre-<tag>-<时间>/，健康检查失败会自动回滚旧版本
-  - 环境变量 UPDATE_GITHUB_REPO / UPDATE_GITHUB_TOKEN 可覆盖 GitHub Release 读取配置
+  - 环境变量 UPDATE_GITHUB_REPO / UPDATE_GITHUB_WEB_BASE_URL 可覆盖 GitHub Release 读取配置
 EOF
 }
 
@@ -243,46 +243,45 @@ validate_tag() {
 }
 
 find_latest_tag() {
-  local repo token api_base response
+  local repo web_base url headers location tag
   repo="${UPDATE_GITHUB_REPO:-$(get_env_value UPDATE_GITHUB_REPO OrtonY/smart-resume)}"
-  token="${UPDATE_GITHUB_TOKEN:-$(get_env_value UPDATE_GITHUB_TOKEN '')}"
-  api_base="${UPDATE_GITHUB_API_BASE_URL:-https://api.github.com}"
-  api_base="${api_base%/}"
-  local url="${api_base}/repos/${repo}/releases/latest"
+  web_base="${UPDATE_GITHUB_WEB_BASE_URL:-$(get_env_value UPDATE_GITHUB_WEB_BASE_URL https://github.com)}"
+  web_base="${web_base%/}"
+  url="${web_base}/${repo}/releases/latest"
   if command -v curl >/dev/null 2>&1; then
-    if [ -n "${token}" ]; then
-      response="$(curl -fsSL --max-time 10 \
-        -H 'Accept: application/vnd.github+json' \
-        -H 'User-Agent: smart-resume-updater' \
-        -H "Authorization: Bearer ${token}" \
-        "${url}" 2>/dev/null)" || return 1
-    else
-      response="$(curl -fsSL --max-time 10 \
-        -H 'Accept: application/vnd.github+json' \
-        -H 'User-Agent: smart-resume-updater' \
-        "${url}" 2>/dev/null)" || return 1
-    fi
+    # Do not follow redirects (-L is intentionally omitted): parse the Location header directly.
+    headers="$(curl -sS --max-time 10 -D - -o /dev/null \
+      -H 'Accept: text/html,application/xhtml+xml' \
+      -H 'User-Agent: smart-resume-updater' \
+      "${url}" 2>/dev/null || true)"
   elif command -v wget >/dev/null 2>&1; then
-    if [ -n "${token}" ]; then
-      response="$(wget -qO- --timeout=10 \
-        --header='Accept: application/vnd.github+json' \
-        --header='User-Agent: smart-resume-updater' \
-        --header="Authorization: Bearer ${token}" \
-        "${url}" 2>/dev/null)" || return 1
-    else
-      response="$(wget -qO- --timeout=10 \
-        --header='Accept: application/vnd.github+json' \
-        --header='User-Agent: smart-resume-updater' \
-        "${url}" 2>/dev/null)" || return 1
-    fi
+    headers="$(wget -S -O /dev/null --max-redirect=0 --tries=1 --timeout=10 \
+      --header='Accept: text/html,application/xhtml+xml' \
+      --header='User-Agent: smart-resume-updater' \
+      "${url}" 2>&1 || true)"
   else
     error "缺少 curl 或 wget，无法从 GitHub 获取最新版本"
     return 1
   fi
-  printf '%s' "${response}" \
-    | grep -Eo '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' \
-    | head -n 1 \
-    | sed -E 's/.*"([^"]+)"$/\1/'
+  location="$(printf '%s\n' "${headers}" \
+    | tr -d '\r' \
+    | sed -n 's/^[[:space:]]*[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' \
+    | head -n 1)"
+  if [ -z "${location}" ]; then
+    error "无法从 ${url} 的重定向响应解析 Location"
+    return 1
+  fi
+  case "${location}" in
+    */releases/tag/*) ;;
+    *)
+      error "GitHub 最新版本重定向地址无法识别: ${location}"
+      return 1
+      ;;
+  esac
+  tag="${location%%[?#]*}"
+  tag="${tag%/}"
+  tag="${tag##*/}"
+  printf '%s' "${tag}"
 }
 
 get_db_container() {
