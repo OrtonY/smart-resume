@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 85
+- **Total Sessions**: 86
 - **Last Active**: 2026-12-16
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~879 | Active |
+| `journal-2.md` | ~915 | Active |
 | `journal-1.md` | ~1980 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 86 | 2026-12-16 | Update check via releases/latest redirect, rate-limit backoff, and update card layout | `d182ab2`, `0208fc4`, `c41ac2e`, `6e63d5f` | `feature/update-redirect-rate-limit-ui` |
 | 85 | 2026-12-16 | 在线版本更新：检查更新 + 安全更新流程（PR #76） | `81fafc8`, `3eb6810`, `885144e` | `feature/online-update` |
 | 84 | 2026-12-16 | 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75） | `9341b49`, `5188816`, `9a29cc5`, `15045a0` | `feature/spring-boot-4-spring-ai-2-upgrade` |
 | 83 | 2026-12-16 | Docker 后端镜像双架构支持（PR #74） | `e3d6812`, `bbd84a8`, `2720455` | `feature/arm64-support` |

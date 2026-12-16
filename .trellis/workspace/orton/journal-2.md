@@ -877,3 +877,39 @@ Support changing the deployed domain through .env and Docker Compose nginx templ
 ### Next Steps
 
 - None - task complete
+
+
+## Session 86: Update check via releases/latest redirect, rate-limit backoff, and update card layout
+
+**Date**: 2026-12-16
+**Task**: Update check via releases/latest redirect, rate-limit backoff, and update card layout
+**Branch**: `feature/update-redirect-rate-limit-ui`
+
+### Summary
+
+Switched backend SystemUpdateService and update.sh from the GitHub REST releases API to parsing the Location header of GET https://github.com/<repo>/releases/latest (301/302/303/307/308, relative/absolute paths); removed GitHub token/api-base config in favor of SMART_RESUME_UPDATE_WEB_BASE_URL. Added in-memory rate-limit window honoring Retry-After (seconds/HTTP-date) and x-ratelimit-reset with 60s fallback, returning cached results or 429 while limited (force included). Moved single-line update check alerts beside the Check for Updates button with matching 32px height. Updated SystemUpdateServiceTest (148 backend tests total), README/docs and .trellis/spec/backend/online-update.md.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d182ab2` | (see git log) |
+| `0208fc4` | (see git log) |
+| `c41ac2e` | (see git log) |
+| `6e63d5f` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
