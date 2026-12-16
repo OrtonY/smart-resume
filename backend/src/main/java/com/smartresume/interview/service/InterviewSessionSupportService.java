@@ -1,8 +1,5 @@
 package com.smartresume.interview.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.common.security.CurrentUserContext;
@@ -33,6 +30,9 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class InterviewSessionSupportService {
@@ -43,7 +43,7 @@ public class InterviewSessionSupportService {
     private final InterviewMessageMapper interviewMessageMapper;
     private final InterviewRoundTopicMapper interviewRoundTopicMapper;
     private final ResumeMapper resumeMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final JdbcChatMemoryRepository chatMemoryRepository;
 
     public InterviewSessionSupportService(
@@ -51,7 +51,7 @@ public class InterviewSessionSupportService {
         InterviewMessageMapper interviewMessageMapper,
         InterviewRoundTopicMapper interviewRoundTopicMapper,
         ResumeMapper resumeMapper,
-        ObjectMapper objectMapper,
+        JsonMapper objectMapper,
         JdbcChatMemoryRepository chatMemoryRepository
     ) {
         this.interviewSessionMapper = interviewSessionMapper;
@@ -193,7 +193,7 @@ public class InterviewSessionSupportService {
     public String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to serialize interview payload");
         }
     }

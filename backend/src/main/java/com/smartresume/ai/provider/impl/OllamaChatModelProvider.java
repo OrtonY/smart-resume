@@ -37,7 +37,7 @@ public class OllamaChatModelProvider implements ChatModelProvider {
             .ollamaApi(OllamaApi.builder()
                 .baseUrl(baseUrl)
                 .build())
-            .defaultOptions(OllamaChatOptions.builder()
+            .options(OllamaChatOptions.builder()
                 .model(config.getModelName())
                 .temperature(0.3)
                 .build())

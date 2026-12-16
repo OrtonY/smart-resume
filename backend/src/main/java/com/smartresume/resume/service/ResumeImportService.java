@@ -1,7 +1,5 @@
 package com.smartresume.resume.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.dto.AiInvocationRequest;
 import com.smartresume.ai.memory.AiConversationIdGenerator;
 import com.smartresume.ai.memory.AiFeatureType;
@@ -30,6 +28,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ResumeImportService {
@@ -56,13 +57,13 @@ public class ResumeImportService {
     private final AiChatService aiChatService;
     private final ResumeContentService resumeContentService;
     private final ResumeService resumeService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public ResumeImportService(
         AiChatService aiChatService,
         ResumeContentService resumeContentService,
         ResumeService resumeService,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.aiChatService = aiChatService;
         this.resumeContentService = resumeContentService;
@@ -118,7 +119,7 @@ public class ResumeImportService {
             return root;
         } catch (AppException exception) {
             throw exception;
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             throw AppException.of(HttpStatus.BAD_REQUEST, "error.resume.importInvalidJson");
         }
     }
@@ -165,13 +166,13 @@ public class ResumeImportService {
         }
         try {
             return objectMapper.readerForListOf(itemClass).readValue(node);
-        } catch (IOException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.BAD_REQUEST, "error.resume.importInvalidJson");
         }
     }
 
     private String readText(JsonNode node) {
-        return node != null && node.isTextual() ? node.asText() : "";
+        return node != null && node.isString() ? node.asString() : "";
     }
 
     private String buildUserMessage(String extractedText) {

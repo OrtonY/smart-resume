@@ -1,7 +1,5 @@
 package com.smartresume.ai.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.ai.domain.AiChatConversationEntity;
 import com.smartresume.ai.domain.AiChatStyle;
@@ -30,6 +28,8 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AiChatHistoryService {
@@ -49,7 +49,7 @@ public class AiChatHistoryService {
     private final AiChatSuggestionMapper aiChatSuggestionMapper;
     private final AiChatConversationCleanupService aiChatConversationCleanupService;
     private final ResumeService resumeService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public AiChatHistoryService(
         JdbcChatMemoryRepository chatMemoryRepository,
@@ -57,7 +57,7 @@ public class AiChatHistoryService {
         AiChatSuggestionMapper aiChatSuggestionMapper,
         AiChatConversationCleanupService aiChatConversationCleanupService,
         ResumeService resumeService,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.chatMemoryRepository = chatMemoryRepository;
         this.aiChatConversationMapper = aiChatConversationMapper;
@@ -364,7 +364,7 @@ public class AiChatHistoryService {
                 return new AiResumeSuggestionPlan(List.of(), plan.summary());
             }
             return plan;
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.ai.parseFailed", "suggestion plan");
         }
     }
@@ -372,7 +372,7 @@ public class AiChatHistoryService {
     private String writeSuggestionPlan(AiResumeSuggestionPlan plan) {
         try {
             return objectMapper.writeValueAsString(plan);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.ai.parseFailed", "normalized suggestion plan");
         }
     }

@@ -1,7 +1,5 @@
 package com.smartresume.template.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryCondition;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.common.exception.AppException;
@@ -26,6 +24,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import static com.mybatisflex.core.query.QueryMethods.lower;
 
@@ -36,10 +36,10 @@ public class TemplateCatalogService {
     private static final Set<String> SUPPORTED_LAYOUTS = Set.of("classic", "two-column", "minimal", "editorial");
 
     private final ResumeTemplateMapper resumeTemplateMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private volatile List<TemplateCatalogResponse> backupCatalogCache;
 
-    public TemplateCatalogService(ResumeTemplateMapper resumeTemplateMapper, ObjectMapper objectMapper) {
+    public TemplateCatalogService(ResumeTemplateMapper resumeTemplateMapper, JsonMapper objectMapper) {
         this.resumeTemplateMapper = resumeTemplateMapper;
         this.objectMapper = objectMapper;
     }
@@ -306,7 +306,7 @@ public class TemplateCatalogService {
                 throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.template.backupEmpty");
             }
             return List.copyOf(catalog);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.template.backupLoadFailed");
         }
     }
@@ -321,7 +321,7 @@ public class TemplateCatalogService {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.template.metadataSerializeFailed");
         }
     }
@@ -329,7 +329,7 @@ public class TemplateCatalogService {
     private <T> T fromJson(String json, Class<T> targetClass) {
         try {
             return objectMapper.readValue(json, targetClass);
-        } catch (IOException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.template.metadataParseFailed");
         }
     }

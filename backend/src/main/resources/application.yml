@@ -8,8 +8,9 @@ spring:
     driver-class-name: org.postgresql.Driver
   jackson:
     time-zone: Asia/Shanghai
-    serialization:
-      write-dates-as-timestamps: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
   flyway:
     enabled: true
     locations: classpath:db/migration

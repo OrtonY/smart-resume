@@ -1,6 +1,5 @@
 package com.smartresume.resume.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.common.security.CurrentUserContext;
@@ -31,6 +30,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ResumeVersionService {
@@ -41,7 +42,7 @@ public class ResumeVersionService {
     private final ResumeLookupService resumeLookupService;
     private final ResumeContentService resumeContentService;
     private final TemplateCatalogService templateCatalogService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public ResumeVersionService(
         ResumeVersionMapper resumeVersionMapper,
@@ -50,7 +51,7 @@ public class ResumeVersionService {
         ResumeLookupService resumeLookupService,
         ResumeContentService resumeContentService,
         TemplateCatalogService templateCatalogService,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.resumeVersionMapper = resumeVersionMapper;
         this.resumeMapper = resumeMapper;
@@ -293,7 +294,7 @@ public class ResumeVersionService {
             return HexFormat.of().formatHex(digest.digest(json.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.resume.contentSerializeFailed");
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.resume.contentSerializeFailed");
         }
     }

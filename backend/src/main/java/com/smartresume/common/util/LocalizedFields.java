@@ -1,10 +1,8 @@
 package com.smartresume.common.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.util.Iterator;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -65,7 +63,7 @@ public final class LocalizedFields {
      * String>}; otherwise the original string is returned unchanged. When the
      * input is null or blank, returns null.
      */
-    public static Object decodeStored(String stored, ObjectMapper mapper) {
+    public static Object decodeStored(String stored, JsonMapper mapper) {
         if (stored == null) {
             return null;
         }
@@ -78,19 +76,17 @@ public final class LocalizedFields {
                 JsonNode node = mapper.readTree(trimmed);
                 if (node != null && node.isObject()) {
                     Map<String, String> result = new LinkedHashMap<>();
-                    Iterator<Map.Entry<String, JsonNode>> iterator = node.fields();
-                    while (iterator.hasNext()) {
-                        Map.Entry<String, JsonNode> entry = iterator.next();
+                    for (Map.Entry<String, JsonNode> entry : node.properties()) {
                         JsonNode valueNode = entry.getValue();
-                        if (valueNode != null && valueNode.isTextual()) {
-                            result.put(entry.getKey(), valueNode.asText());
+                        if (valueNode != null && valueNode.isString()) {
+                            result.put(entry.getKey(), valueNode.asString());
                         }
                     }
                     if (!result.isEmpty()) {
                         return result;
                     }
                 }
-            } catch (IOException ignored) {
+            } catch (JacksonException ignored) {
                 // fall through, treat as plain literal
             }
         }
@@ -101,7 +97,7 @@ public final class LocalizedFields {
      * Encode a localized value for storage in a plain-string column. Strings
      * pass through; Maps are JSON-serialized.
      */
-    public static String encodeForStorage(Object field, ObjectMapper mapper) {
+    public static String encodeForStorage(Object field, JsonMapper mapper) {
         if (field == null) {
             return null;
         }
@@ -110,7 +106,7 @@ public final class LocalizedFields {
         }
         try {
             return mapper.writeValueAsString(field);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unable to serialize localized field", e);
         }
     }

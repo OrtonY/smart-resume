@@ -1,7 +1,5 @@
 package com.smartresume.ai.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartresume.ai.dto.AiDtos.AiBulletRewriteRequest;
 import com.smartresume.ai.dto.AiDtos.AiBulletRewriteResponse;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -22,7 +20,6 @@ import com.smartresume.common.security.CurrentUserContext;
 import com.smartresume.resume.domain.ResumeEntity;
 import com.smartresume.resume.service.ResumeContentService;
 import com.smartresume.resume.service.ResumeLookupService;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.slf4j.Logger;
@@ -30,6 +27,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AiResumeScoringService {
@@ -91,14 +90,14 @@ public class AiResumeScoringService {
     private final ResumeLookupService resumeLookupService;
     private final ResumeContentService resumeContentService;
     private final AiResumeScoreMapper aiResumeScoreMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public AiResumeScoringService(
         AiChatService aiChatService,
         ResumeLookupService resumeLookupService,
         ResumeContentService resumeContentService,
         AiResumeScoreMapper aiResumeScoreMapper,
-        ObjectMapper objectMapper
+        JsonMapper objectMapper
     ) {
         this.aiChatService = aiChatService;
         this.resumeLookupService = resumeLookupService;
@@ -301,7 +300,7 @@ public class AiResumeScoringService {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.ai.resumeScoreSerializeFailed");
         }
     }
@@ -309,7 +308,7 @@ public class AiResumeScoringService {
     private <T> T fromJson(String value, Class<T> type) {
         try {
             return objectMapper.readValue(value, type);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.ai.resumeScoreParseFailed");
         }
     }

@@ -1,0 +1,34 @@
+{
+    "id":  "spring-boot-4-spring-ai-2-upgrade",
+    "name":  "spring-boot-4-spring-ai-2-upgrade",
+    "title":  "后端升级：Spring Boot 4.2 + Spring AI 2.1",
+    "description":  "",
+    "status":  "in_progress",
+    "dev_type":  null,
+    "scope":  null,
+    "package":  null,
+    "priority":  "P1",
+    "creator":  "orton",
+    "assignee":  "orton",
+    "createdAt":  "2026-12-16",
+    "completedAt":  null,
+    "branch":  null,
+    "base_branch":  "develop",
+    "worktree_path":  null,
+    "commit":  null,
+    "pr_url":  null,
+    "subtasks":  [
+
+                 ],
+    "children":  [
+
+                 ],
+    "parent":  null,
+    "relatedFiles":  [
+
+                     ],
+    "notes":  "",
+    "meta":  {
+
+             }
+}
