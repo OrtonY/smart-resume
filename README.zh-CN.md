@@ -252,6 +252,7 @@ docker-compose up -d
 **在系统设置中检查与更新**
 
 - 管理员在“系统设置”中可见“版本更新”卡片：当前版本、“检查更新”按钮、更新说明与“更新”按钮。
+- 检查更新由后端请求 `https://github.com/<repo>/releases/latest` 并解析重定向 `Location` 得到最新版本（可用 `SMART_RESUME_UPDATE_WEB_BASE_URL` 覆盖，默认 `https://github.com`，无需 Token）；遇 GitHub 限流时按 `Retry-After` / `x-ratelimit-reset` 等待恢复，期间不重复请求并返回已有缓存或提示稍后重试。
 - `manual` 模式（未安装主机侧 updater 时的默认模式）：点击“更新”后展示需要在服务器执行的命令 `./update.sh vX.Y.Z`。
 - `updater` 模式（存在 `update-state/updater.installed` 标记文件或设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`）：界面写入 `update-state/request.json`，主机 updater 执行同一脚本，界面轮询更新状态。
 
@@ -259,7 +260,7 @@ docker-compose up -d
 
 ```bash
 cd /path/to/smart-resume
-./update.sh v1.4.0            # 拉取目标版本镜像（省略 tag 则读取 GitHub 最新 Release）
+./update.sh v1.4.0            # 拉取目标版本镜像（省略 tag 则请求 GitHub releases/latest 重定向获取最新版本）
 ./update.sh v1.4.0 --no-pull  # 使用本地已有镜像
 ```
 

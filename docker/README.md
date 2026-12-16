@@ -271,15 +271,16 @@ docker volume inspect smart-resume_postgres_data
 | `APP_VERSION` | 当前运行版本，也是 Compose 使用的镜像 tag | `v1.3.4` |
 | `IMAGE_REGISTRY` | 镜像仓库地址 | `ghcr.io` |
 | `UPDATE_GITHUB_REPO` | 检查更新使用的 GitHub 仓库 | `OrtonY/smart-resume` |
-| `UPDATE_GITHUB_TOKEN` | 可选 GitHub Token（私有仓库或避免匿名限流），留空即可 | 空 |
+| `UPDATE_GITHUB_WEB_BASE_URL` | 检查更新访问的 GitHub 网页地址 | `https://github.com` |
 
 Compose 始终使用 `${VAR:-默认值}`，旧 `.env` 缺少这些键也能正常启动。
 
 ### 检查更新与系统设置
 
 管理员登录后打开“系统设置”，可见“版本更新”卡片：
-- 显示当前版本，点击“检查更新”由后端请求 GitHub Release 并比较版本；
-- 发现新版本时展示版本号、发布时间、更新说明（纯文本）与 Release 链接；
+- 显示当前版本，点击“检查更新”由后端请求 `https://github.com/<repo>/releases/latest` 并解析重定向 `Location` 得到最新版本（可用 `SMART_RESUME_UPDATE_WEB_BASE_URL` 覆盖，默认 `https://github.com`）；无需 Token；
+- 遇 GitHub 限流（429/403）时按 `Retry-After` / `x-ratelimit-reset` 记录恢复时间，期间不重复请求，直接返回已有缓存或提示稍后重试；
+- 发现新版本时展示版本号、更新时间、更新说明（纯文本）与 Release 链接；
 - 点击“更新”并二次确认后：
   - **manual 模式**（默认）：展示可复制的 `./update.sh vX.Y.Z` 命令；
   - **updater 模式**（存在 `update-state/updater.installed` 或设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`）：写入 `update-state/request.json`，界面轮询 `update-state/status.json` 显示进度与结果。
@@ -291,7 +292,7 @@ Compose 始终使用 `${VAR:-默认值}`，旧 `.env` 缺少这些键也能正�
 ```bash
 cd /path/to/smart-resume
 
-# 更新到指定版本（省略 tag 时从 GitHub 最新 Release 获取）
+# 更新到指定版本（省略 tag 时请求 GitHub releases/latest 并解析重定向获取最新版本）
 ./update.sh v1.4.0
 
 # 使用本地已有镜像，不访问镜像仓库
