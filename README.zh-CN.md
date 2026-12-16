@@ -242,7 +242,7 @@ docker-compose up -d
 
 ### 在线更新
 
-推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.4}`，同时保留 `build:` 供本地与首次部署使用。
+推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`；镜像与 manifest 发布完成后，同一工作流会自动创建 GitHub Release 并生成发布说明。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.5}`，同时保留 `build:` 供本地与首次部署使用。
 
 **前置准备**
 
@@ -298,9 +298,9 @@ sudo ./updater/install-systemd.sh             # 安装并启用 30 秒轮询 tim
 
 **发布流程（维护者）**
 
-1. 更新 `backend/pom.xml`、`frontend/package.json`、`browser-extension/package.json` 中的版本号并提交到 `develop`。
-2. 打标签并推送（`git tag v1.4.0 && git push origin v1.4.0`），创建 GitHub Release。
-3. GitHub Actions 构建并推送 backend 的 `amd64`/`arm64` 镜像与 frontend 多架构镜像到 GHCR，并生成 backend 的 `v1.4.0` 多架构 manifest。
+1. 在专用分支更新 `backend/pom.xml`、`frontend/package.json`、`browser-extension/package.json`（包括 lockfile 与默认 `APP_VERSION` 示例）中的版本号，并合并到 `develop`。
+2. 发起并合并 `develop` 到 `master` 的发布 PR（`Release vX.Y.Z`），然后在发布提交上打标签并推送（`git tag v1.4.0 && git push origin v1.4.0`）。
+3. 推送标签会触发 GitHub Actions：构建并推送 backend 的 `amd64`/`arm64` 镜像与 frontend 多架构镜像到 GHCR，生成 backend 的 `v1.4.0` 多架构 manifest；全部镜像任务成功后自动创建 GitHub Release 并生成发布说明。
 
 详细部署说明请查看 [Docker 部署指南](docker/README.md)
 

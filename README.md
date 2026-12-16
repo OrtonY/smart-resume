@@ -242,7 +242,7 @@ Access the application at `http://localhost` by default, or at the `APP_DOMAIN`/
 
 ### Online Updates
 
-Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.4}` while keeping `build:` for local and first-time builds.
+Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The same workflow automatically creates the GitHub Release with generated release notes once the images and manifest are published. The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.5}` while keeping `build:` for local and first-time builds.
 
 **Prerequisites**
 
@@ -298,9 +298,9 @@ It first backs up the current database to `backup/pre-restore-<timestamp>.sql.gz
 
 **Release process (maintainers)**
 
-1. Bump the version in `backend/pom.xml`, `frontend/package.json` and `browser-extension/package.json`, then commit to `develop`.
-2. Tag the release (`git tag v1.4.0 && git push origin v1.4.0`) and create the GitHub Release.
-3. GitHub Actions builds and pushes backend `amd64`/`arm64` images plus the multi-arch frontend image to GHCR, then creates the backend `v1.4.0` multi-arch manifest.
+1. Bump the version in `backend/pom.xml`, `frontend/package.json` and `browser-extension/package.json` (including lockfiles and the default `APP_VERSION` examples), then merge the change into `develop`.
+2. Open and merge a release PR from `develop` to `master` (`Release vX.Y.Z`), then tag the release commit (`git tag v1.4.0 && git push origin v1.4.0`).
+3. Pushing the tag triggers GitHub Actions: it builds and pushes the backend `amd64`/`arm64` images plus the multi-arch frontend image to GHCR, creates the backend `v1.4.0` multi-arch manifest, and automatically creates the GitHub Release with generated release notes once all image jobs succeed.
 
 For detailed deployment instructions, see [Docker Deployment Guide](docker/README.md)
 
