@@ -45,7 +45,7 @@ services:
       SMART_RESUME_TOKEN_SECRET: ${TOKEN_SECRET:-change-me-in-production}
       SMART_RESUME_UPDATE_STATE_DIR: /app/update-state
       SMART_RESUME_UPDATE_GITHUB_REPO: ${UPDATE_GITHUB_REPO:-OrtonY/smart-resume}
-      SMART_RESUME_UPDATE_GITHUB_TOKEN: ${UPDATE_GITHUB_TOKEN:-}
+      SMART_RESUME_UPDATE_WEB_BASE_URL: ${UPDATE_GITHUB_WEB_BASE_URL:-https://github.com}
       JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1024m -XX:+UseG1GC}
     ports:
       - "${BACKEND_PORT:-8080}:8080"

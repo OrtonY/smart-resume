@@ -35,8 +35,7 @@ app:
     token-validity-days: 30
   update:
     github-repo: ${SMART_RESUME_UPDATE_GITHUB_REPO:OrtonY/smart-resume}
-    github-token: ${SMART_RESUME_UPDATE_GITHUB_TOKEN:}
-    api-base-url: ${SMART_RESUME_UPDATE_API_BASE_URL:https://api.github.com}
+    web-base-url: ${SMART_RESUME_UPDATE_WEB_BASE_URL:https://github.com}
     state-dir: ${SMART_RESUME_UPDATE_STATE_DIR:./update-state}
     cache-minutes: ${SMART_RESUME_UPDATE_CACHE_MINUTES:10}
     timeout-seconds: ${SMART_RESUME_UPDATE_TIMEOUT_SECONDS:5}

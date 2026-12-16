@@ -1,6 +1,5 @@
 package com.smartresume.system.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -26,9 +25,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +49,12 @@ public class SystemUpdateService {
     private static final String UPDATER_MARKER = "updater.installed";
     private static final String STATE_IDLE = "idle";
 
+    private static final String RELEASE_PAGE_ACCEPT = "text/html,application/xhtml+xml";
+    private static final String USER_AGENT = "smart-resume-updater";
+    private static final String RELEASES_TAG_SEGMENT = "/releases/tag/";
+    private static final Set<Integer> REDIRECT_STATUSES = Set.of(301, 302, 303, 307, 308);
+    private static final Duration DEFAULT_RATE_LIMIT_BACKOFF = Duration.ofSeconds(60);
+
     private static final Logger log = LoggerFactory.getLogger(SystemUpdateService.class);
 
     private final UpdateProperties properties;
@@ -56,6 +64,7 @@ public class SystemUpdateService {
     private final Clock clock;
 
     private volatile CachedCheck cachedCheck;
+    private volatile Instant rateLimitedUntil;
 
     @Autowired
     public SystemUpdateService(
@@ -67,7 +76,7 @@ public class SystemUpdateService {
             versionProvider,
             HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(properties.timeoutSeconds()))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build(),
             new ObjectMapper(),
             Clock.systemUTC()
@@ -192,12 +201,22 @@ public class SystemUpdateService {
 
     private UpdateCheckResponse checkInternal(boolean force) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        Instant limitedUntil = rateLimitedUntil;
+        if (limitedUntil != null && now.isBefore(limitedUntil)) {
+            return cachedDuringRateLimit();
+        }
+
         CachedCheck cached = cachedCheck;
         if (!force && cached != null && now.isBefore(cached.expiresAt())) {
             return copyWith(cached.response(), true, resolveMode());
         }
 
-        LatestRelease release = fetchLatestRelease();
+        LatestRelease release = fetchLatestRelease(now);
+        if (release == null) {
+            return cachedDuringRateLimit();
+        }
+        rateLimitedUntil = null;
+
         VersionResponse current = versionProvider.current();
         boolean updateAvailable = UpdateVersionComparator.isUpdateAvailable(current.version(), release.tagName());
         UpdateCheckResponse response = new UpdateCheckResponse(
@@ -205,7 +224,7 @@ public class SystemUpdateService {
             release.tagName(),
             updateAvailable,
             release.name(),
-            release.body(),
+            release.notes(),
             release.htmlUrl(),
             release.publishedAt(),
             DateTimeFormatter.ISO_INSTANT.format(now),
@@ -215,6 +234,14 @@ public class SystemUpdateService {
         Duration ttl = Duration.ofMinutes(properties.cacheMinutes());
         cachedCheck = new CachedCheck(response, now.plus(ttl));
         return response;
+    }
+
+    private UpdateCheckResponse cachedDuringRateLimit() {
+        CachedCheck cached = cachedCheck;
+        if (cached != null) {
+            return copyWith(cached.response(), true, resolveMode());
+        }
+        throw AppException.of(HttpStatus.TOO_MANY_REQUESTS, "error.update.rateLimited");
     }
 
     private UpdateCheckResponse copyWith(UpdateCheckResponse response, boolean cached, String mode) {
@@ -232,22 +259,19 @@ public class SystemUpdateService {
         );
     }
 
-    private LatestRelease fetchLatestRelease() {
-        String url = properties.apiBaseUrl() + "/repos/" + properties.githubRepo() + "/releases/latest";
+    private LatestRelease fetchLatestRelease(Instant now) {
+        String releasesPath = "/" + properties.githubRepo() + "/releases/latest";
+        String url = properties.webBaseUrl() + releasesPath;
         HttpRequest httpRequest;
         try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+            httpRequest = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(properties.timeoutSeconds()))
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "smart-resume-updater")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .GET();
-            if (!properties.githubToken().isBlank()) {
-                builder.header("Authorization", "Bearer " + properties.githubToken());
-            }
-            httpRequest = builder.build();
+                .header("Accept", RELEASE_PAGE_ACCEPT)
+                .header("User-Agent", USER_AGENT)
+                .GET()
+                .build();
         } catch (IllegalArgumentException exception) {
-            log.warn("Invalid GitHub API url {}: {}", url, exception.getMessage());
+            log.warn("Invalid GitHub release url {}: {}", url, exception.getMessage());
             throw AppException.of(HttpStatus.BAD_GATEWAY, "error.update.fetchFailed");
         }
 
@@ -265,40 +289,64 @@ public class SystemUpdateService {
 
         int status = response.statusCode();
         String body = response.body() == null ? "" : response.body();
-        if (status == 403 || status == 429) {
-            if (isRateLimited(response, body)) {
-                throw AppException.of(HttpStatus.TOO_MANY_REQUESTS, "error.update.rateLimited");
-            }
+        if (status == 429 || (status == 403 && isRateLimited(response, body))) {
+            rateLimitedUntil = resolveRateLimitedUntil(response, now);
+            log.warn("GitHub release check rate limited until {} (status {})", rateLimitedUntil, status);
+            return null;
+        }
+        if (status == 403) {
             log.warn("GitHub release check rejected with status {}: {}", status, truncate(body));
             throw AppException.of(HttpStatus.BAD_GATEWAY, "error.update.fetchFailed");
         }
         if (status == 404) {
             throw AppException.of(HttpStatus.NOT_FOUND, "error.update.releaseNotFound");
         }
-        if (status != 200) {
+        if (status != 200 && !REDIRECT_STATUSES.contains(status)) {
             log.warn("Unexpected GitHub release status {}: {}", status, truncate(body));
             throw AppException.of(HttpStatus.BAD_GATEWAY, "error.update.fetchFailed");
         }
 
-        JsonNode root;
-        try {
-            root = objectMapper.readTree(body);
-        } catch (JsonProcessingException exception) {
-            log.warn("Unable to parse GitHub release payload: {}", exception.getMessage());
-            throw AppException.of(HttpStatus.BAD_GATEWAY, "error.update.invalidResponse");
-        }
-        String tagName = textValue(root, "tag_name", null);
+        String location = response.headers().firstValue("Location").orElse(null);
+        String tagName = extractTagName(location);
         if (tagName == null || !UpdateVersionComparator.isParsable(tagName)) {
-            log.warn("GitHub release payload has unsupported tag_name: {}", tagName);
+            log.warn("GitHub release redirect has unsupported Location: {}", location);
             throw AppException.of(HttpStatus.BAD_GATEWAY, "error.update.invalidResponse");
         }
+        tagName = tagName.trim();
         return new LatestRelease(
-            tagName.trim(),
-            textValue(root, "name", null),
-            textValue(root, "body", null),
-            textValue(root, "html_url", null),
-            textValue(root, "published_at", null)
+            tagName,
+            null,
+            null,
+            properties.webBaseUrl() + "/" + properties.githubRepo() + "/releases/tag/" + tagName,
+            null
         );
+    }
+
+    private String extractTagName(String location) {
+        if (location == null || location.isBlank()) {
+            return null;
+        }
+        String path;
+        try {
+            path = URI.create(location.trim()).getPath();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+        if (path == null) {
+            return null;
+        }
+        int segmentIndex = path.lastIndexOf(RELEASES_TAG_SEGMENT);
+        if (segmentIndex < 0) {
+            return null;
+        }
+        String remainder = path.substring(segmentIndex + RELEASES_TAG_SEGMENT.length());
+        while (remainder.endsWith("/")) {
+            remainder = remainder.substring(0, remainder.length() - 1);
+        }
+        if (remainder.isEmpty() || remainder.contains("/")) {
+            return null;
+        }
+        return remainder;
     }
 
     private boolean isRateLimited(HttpResponse<String> response, String body) {
@@ -306,8 +354,51 @@ public class SystemUpdateService {
         if ("0".equals(remaining.trim())) {
             return true;
         }
+        if (response.headers().firstValue("Retry-After").isPresent()
+            || response.headers().firstValue("x-ratelimit-reset").isPresent()) {
+            return true;
+        }
         String lowerBody = body == null ? "" : body.toLowerCase(Locale.ROOT);
-        return lowerBody.contains("rate limit") || lowerBody.contains("rate_limit");
+        return lowerBody.contains("rate limit")
+            || lowerBody.contains("rate_limit")
+            || lowerBody.contains("rate-limit");
+    }
+
+    private Instant resolveRateLimitedUntil(HttpResponse<String> response, Instant now) {
+        String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
+        if (retryAfter != null) {
+            Instant parsed = parseRetryAfter(retryAfter, now);
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        String reset = response.headers().firstValue("x-ratelimit-reset").orElse(null);
+        if (reset != null) {
+            try {
+                return Instant.ofEpochSecond(Long.parseLong(reset.trim()));
+            } catch (NumberFormatException ignored) {
+                // Fall through to the default backoff when the reset header is malformed.
+            }
+        }
+        return now.plus(DEFAULT_RATE_LIMIT_BACKOFF);
+    }
+
+    private Instant parseRetryAfter(String value, Instant now) {
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        try {
+            long seconds = Long.parseLong(trimmed);
+            return seconds >= 0 ? now.plusSeconds(seconds) : null;
+        } catch (NumberFormatException ignored) {
+            // Retry-After may also be an HTTP-date.
+        }
+        try {
+            return ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+        } catch (DateTimeParseException exception) {
+            return null;
+        }
     }
 
     private UpdateRequestResponse manualResponse(String version) {
@@ -375,7 +466,7 @@ public class SystemUpdateService {
         return value.length() <= 300 ? value : value.substring(0, 300);
     }
 
-    private record LatestRelease(String tagName, String name, String body, String htmlUrl, String publishedAt) {
+    private record LatestRelease(String tagName, String name, String notes, String htmlUrl, String publishedAt) {
     }
 
     private record CachedCheck(UpdateCheckResponse response, Instant expiresAt) {
