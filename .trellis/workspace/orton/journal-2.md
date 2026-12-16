@@ -806,3 +806,39 @@ Support changing the deployed domain through .env and Docker Compose nginx templ
 ### Next Steps
 
 - None - task complete
+
+
+## Session 84: 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75）
+
+**Date**: 2026-12-16
+**Task**: 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75）
+**Branch**: `feature/spring-boot-4-spring-ai-2-upgrade`
+
+### Summary
+
+升级到 Spring Boot 4.2.0 + Spring AI 2.1.0，移除未用的 Spring AI Alibaba BOM；Jackson 2→3、springboot4-dotenv、MyBatis-Flex Boot4 starter、Flyway starter；Spring AI 2.1 provider/记忆适配并改用标准 chat memory schema（V30 迁移加 sequence_id），远程库应用并验证；新增 backend 规范文档并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9341b49` | (see git log) |
+| `5188816` | (see git log) |
+| `9a29cc5` | (see git log) |
+| `15045a0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
