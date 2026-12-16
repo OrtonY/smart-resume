@@ -238,6 +238,8 @@ docker-compose up -d
 
 默认访问地址为 `http://localhost`；如果在 `.env` 中配置了 `APP_DOMAIN` 或 HTTPS，则使用对应域名和协议访问。
 
+**ARM64 主机（Apple Silicon / ARM 服务器）**：请在 `.env` 中设置 `DOCKER_IMAGE_ARCH=arm64`，后端将使用兼容 ARM64 的基础镜像构建。默认值 `x86` 保持原有 x86_64 镜像，x86_64 主机无需修改。
+
 详细部署说明请查看 [Docker 部署指南](docker/README.md)
 
 ### 方式 B：一键脚本
