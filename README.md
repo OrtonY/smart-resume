@@ -252,6 +252,7 @@ Prebuilt multi-architecture images are published to GitHub Container Registry (G
 **Check and update from the UI**
 
 - Administrators see a "Version Update" card in System Settings with the current version, a "Check for Updates" button, release notes and an "Update" button.
+- Update checks request `https://github.com/<repo>/releases/latest` and parse the redirect `Location` for the latest tag (override with `SMART_RESUME_UPDATE_WEB_BASE_URL`, default `https://github.com`; no token needed). When GitHub rate-limits the check (`Retry-After` / `x-ratelimit-reset`), the backend waits for the reset window, skips further requests and returns cached data or a friendly retry message.
 - In `manual` mode (the default when no host updater is installed), the Update button returns the command `./update.sh vX.Y.Z` to run on the server.
 - In `updater` mode (`update-state/updater.installed` marker file or `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`), the UI writes `update-state/request.json`, the host updater runs the same script and the UI polls the update status.
 
@@ -259,7 +260,7 @@ Prebuilt multi-architecture images are published to GitHub Container Registry (G
 
 ```bash
 cd /path/to/smart-resume
-./update.sh v1.4.0            # pull images for the target version (omit tag to use GitHub latest release)
+./update.sh v1.4.0            # pull images for the target version (omit tag to resolve the latest GitHub release redirect)
 ./update.sh v1.4.0 --no-pull  # use images already present locally
 ```
 
