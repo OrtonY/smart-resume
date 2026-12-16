@@ -48,6 +48,7 @@ vim .env
 | `NGINX_HTTP_PORT` | HTTP 端口 | `80` | ⚠️ 端口冲突时修改 |
 | `BACKEND_PORT` | 后端服务端口 | `8080` | ⚠️ 端口冲突时修改 |
 | `DB_PORT` | 数据库端口 | `5432` | ⚠️ 端口冲突时修改 |
+| `DOCKER_IMAGE_ARCH` | 后端基础镜像架构（`x86` / `arm64`） | `x86` | ⚠️ ARM64 主机设置为 `arm64` |
 
 ### 3. 启动服务
 
@@ -206,6 +207,20 @@ cat backup.sql | docker-compose exec -T database psql -U postgres -d smart_resum
    ```
 
 启用 HTTPS 时，Nginx 启动脚本会检查证书文件是否存在；缺少 `cert.pem` 或 `key.pem` 时容器会停止并输出错误。
+
+### ARM64 支持
+
+后端 `backend/Dockerfile` 提供 `x86` 与 `arm64` 两个构建 target，通过 `.env` 中的 `DOCKER_IMAGE_ARCH` 选择：
+
+| `DOCKER_IMAGE_ARCH` | 构建镜像（builder） | 运行镜像（runtime） | 适用主机 |
+|---------------------|---------------------|---------------------|----------|
+| `x86`（默认） | `maven:3.9-amazoncorretto-21-alpine` | `alpine/java:21-jre` | x86_64 |
+| `arm64` | `maven:3.9-eclipse-temurin-21-alpine` | `eclipse-temurin:21-jre-alpine` | Apple Silicon / ARM 服务器 |
+
+- 默认值 `x86` 保持原有 x86_64 镜像与行为，x86_64 主机无需修改。
+- ARM64 主机在 `.env` 中设置 `DOCKER_IMAGE_ARCH=arm64`，然后执行 `docker-compose up -d --build` 即可。
+- PostgreSQL、Nginx、Node 等镜像本身已支持多架构，无需切换；该配置项只影响后端镜像。
+- 直接执行 `docker build`（不带 `--target`）时默认产出 `x86` target。
 
 ### 自定义 JVM 参数
 

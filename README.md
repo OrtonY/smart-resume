@@ -238,6 +238,8 @@ Or run the deployment helper, which creates `.env` when needed, checks ports and
 
 Access the application at `http://localhost` by default, or at the `APP_DOMAIN`/HTTPS URL configured in `.env`.
 
+**ARM64 hosts (Apple Silicon / ARM servers):** set `DOCKER_IMAGE_ARCH=arm64` in `.env` so the backend image is built with ARM64-compatible base images. The default value `x86` keeps the original x86_64 images, so x86_64 hosts need no change.
+
 For detailed deployment instructions, see [Docker Deployment Guide](docker/README.md)
 
 ### Option B: One-command Script
