@@ -1,0 +1,4 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/online-update.md", "reason": "Current online update contract, config keys, scripts and update card location"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Backend constants/time conventions and forbidden patterns"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Frontend component conventions"}
