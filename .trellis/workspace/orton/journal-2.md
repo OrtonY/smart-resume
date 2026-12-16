@@ -771,3 +771,38 @@ Support changing the deployed domain through .env and Docker Compose nginx templ
 ### Next Steps
 
 - None - task complete
+
+
+## Session 83: Docker 后端镜像双架构支持（PR #74）
+
+**Date**: 2026-12-16
+**Task**: Docker 后端镜像双架构支持（PR #74）
+**Branch**: `feature/arm64-support`
+
+### Summary
+
+后台 Docker 基础镜像通过 DOCKER_IMAGE_ARCH（默认 x86）在 x86_64 原镜像与 arm64 temurin 镜像间切换；compose 传 target；补充 README/docs；更新 PR #74 并归档任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e3d6812` | (see git log) |
+| `bbd84a8` | (see git log) |
+| `2720455` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
