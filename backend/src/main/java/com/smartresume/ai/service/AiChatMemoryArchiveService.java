@@ -71,7 +71,7 @@ public class AiChatMemoryArchiveService {
         return QueryWrapper.create()
             .where(table.CONVERSATION_ID.in(conversationIds))
             .orderBy(table.CONVERSATION_ID, true)
-            .orderBy(table.TIMESTAMP, true);
+            .orderBy(table.SEQUENCE_ID, true);
     }
 
     private QueryWrapper memoryDeleteQuery(Collection<String> conversationIds) {
