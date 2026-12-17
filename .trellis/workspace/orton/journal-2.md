@@ -40,7 +40,6 @@ Added hash-aware snapshot sharing, soft-delete snapshot handling, invalid share 
 
 - None - task complete
 
-
 ## Session 61: Physical delete AI history
 
 **Date**: 2026-05-29
@@ -901,6 +900,142 @@ Switched backend SystemUpdateService and update.sh from the GitHub REST releases
 | `0208fc4` | (see git log) |
 | `c41ac2e` | (see git log) |
 | `6e63d5f` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+## Session 87: RAG 知识库 MVP（Embedding + 代码/文档摄取 + 简历对话接入）
+
+**Date**: 2026-12-16
+**Task**: 12-16-rag-knowledge-base
+**Branch**: `feature/rag-knowledge-base`
+
+### Summary
+
+Implemented the RAG MVP from the confirmed design: Ollama/OpenAI embedding configuration, pgvector/pg_trgm knowledge tables (V31), safe zip code ingestion with JavaParser/heuristic/window chunking, document ingestion with PDFBox fallback, async jobs, hybrid RRF retrieval, resume-chat knowledge modes (AUTO classifier + heuristic fallback), SSE `sources`, and the knowledge page + AI configuration embedding tab. Verified against the real Ollama `qwen3-embedding:0.6b` (1024-dim) by importing the current smart-resume source (424 files, 3811 chunks, all embedded) and Markdown document retrieval. Full backend tests, frontend build/lint passed.
+
+### Main Changes
+
+- Backend `com.smartresume.knowledge` module + `V31__rag_knowledge_base.sql`, AI config embedding columns/endpoint, `AiAgentService` context injection + sources event, Docker/Nginx pgvector + upload/volume wiring.
+- Frontend knowledge feature module/page, router/sidebar entry, AI config embedding tab, chat KB selector/mode/source cards, i18n.
+- Spec: `.trellis/spec/backend/knowledge-base-rag.md`; verification: `.trellis/tasks/12-16-rag-knowledge-base/research/verification-report.md`.
+
+### Testing
+
+- [OK] `mvn -q test` (backend, full suite)
+- [OK] `npm run build` / `npm run lint` (frontend)
+- [OK] Real Ollama embedding, code zip import + pgvector/trigram retrieval, lexical fallback, Markdown doc upload/reindex/delete, FORCE/AUTO chat SSE sources
+
+### Status
+
+[OK] **Completed (uncommitted)** — awaiting owner confirmation for commit/push per Trellis commit gate.
+
+### Next Steps
+
+- Review diff, then commit on `feature/rag-knowledge-base` and open PR to `develop` via `/finish-work` or owner.
+
+## Session 88: AI 配置表单优化（API Key 回填 / Embedding 表单 / 获取模型）
+
+**Date**: 2026-12-17
+**Task**: 12-16-rag-knowledge-base
+**Branch**: `feature/rag-knowledge-base`
+
+### Summary
+
+GET `/api/ai/configuration` now returns the owner's real `apiKey` and `embeddingApiKey`; both chat and embedding settings forms prefill them on reopen so "fetch models" works immediately. Embedding tab now shows current values inside the form (both forms stay mounted), adds its own fetch-models button, and removes the top status Alert plus the Clear Embedding button. Full backend tests (185) and frontend build/lint pass; runtime verified model fetch with returned keys for DeepSeek and Ollama.
+
+### Testing
+
+- [OK] `mvn -q test` (185 tests, 0 failures/errors)
+- [OK] `npm run build` / `npm run lint`
+- [OK] Admin GET config returns keys; `/api/ai/models` returns `deepseek-flash` and `qwen3-embedding:0.6b` using the returned values.
+
+## Session 89: PRD 第 10 点补全（内置 MinerU / GPU / 外部数据库与 MinerU / update.sh）
+
+**Date**: 2026-12-17
+**Task**: 12-16-rag-knowledge-base
+**Branch**: `feature/rag-knowledge-base`
+
+### Summary
+
+Completed PRD point 10: default Compose now includes a CPU MinerU 3.4.5 sidecar (built from docker/mineru/Dockerfile, internal-only, `backend=pipeline`), with a GPU override (`gpus: all`, cuda by default) and external-MinerU / external-PostgreSQL override files. Added PostgreSQL extension/permission preflight via FlywayMigrationStrategy. update.sh detects external DB, skips container/volume validation and uses pg_dump/psql through the connection string; COMPOSE_FILE can be kept in .env. Docs/NOTICE updated.
+
+### Testing
+
+- [OK] `mvn -q test` (192 tests, 0 failures/errors; includes new MinerU request/fallback tests and DB preflight tests)
+- [OK] Docker Compose config for default, external-db, external-mineru, combined, and GPU+mock external-db
+- [OK] `bash -n update.sh`; Git Bash harness confirms internal/external DB detection
+- [OK] Runtime started against dev PostgreSQL; external MinerU stub upload → READY/FULL and stub saw `backend=pipeline`
+- Caveat: Docker daemon unavailable; actual MinerU image build/container/GPU and update.sh Docker-tool paths were not executed here.
+
+## Session 90: Simplify external DB / MinerU switching to pure .env
+
+**Date**: 2026-12-17
+**Task**: 12-16-rag-knowledge-base
+
+### Summary
+
+Removed docker-compose.external-db.yml / docker-compose.external-mineru.yml. Built-in database/mineru now use interpolated profiles: `profiles: ["${SMART_RESUME_DB_URL:+external-db-configured}"]` / `["${SMART_RESUME_MINERU_BASE_URL:+external-mineru-configured}"]`; empty variable keeps the built-in service, a set variable automatically skips it. Backend DB/MinerU env uses nested defaults so setting only SMART_RESUME_DB_URL (etc.) in .env is enough. update.sh detects external DB from `docker compose config --services`; only optional GPU override and its COMPOSE_FILE note remain. Docs/.env.example updated.
+
+### Testing
+
+- [OK] `docker compose config --services` matrix: default all; DB URL only removes database; MinerU URL only removes mineru; both leave backend/frontend/nginx; GPU override still outputs gpus + cuda.
+- [OK] Nested default interpolation verified for internal DB connection and external overrides.
+- [OK] `bash -n update.sh`; Git Bash harness with SMART_RESUME_DB_URL set confirms external detection through effective Compose services.
+
+## Session 91: CPU/GPU also switched purely from .env
+
+**Date**: 2026-12-17
+**Task**: 12-16-rag-knowledge-base
+
+### Summary
+
+Removed the last override file (`docker-compose.mineru-gpu.yml`) and the COMPOSE_FILE export from update.sh. Compose services now use static profiles: database `db-internal`, CPU `mineru` `cpu`, GPU `mineru-gpu` `cuda` (same build, `gpus: all`, `MINERU_DEVICE_MODE=cuda`, network alias `mineru`). `.env` gets `MINERU_DEVICE_MODE=cpu|cuda` plus a computed `COMPOSE_PROFILES` line derived from SMART_RESUME_DB_URL / SMART_RESUME_MINERU_BASE_URL / MINERU_DEVICE_MODE; .env.example includes both and local root .env was safely appended. Backend `depends_on` is optional for database, mineru, mineru-gpu. Docs updated; existing .env upgrades need the two lines.
+
+### Testing
+
+- [OK] `docker compose config --services` matrix via --env-file: cpu → database+mineru; cuda → database+mineru-gpu with gpus all + device cuda; external DB removes database; external MinerU removes both mineru services; combos verified.
+- [OK] Actual root .env (with appended lines) config selects database+mineru CPU.
+- [OK] `bash -n update.sh`; update.sh external detection via `dc config --services` still relies on the derived COMPOSE_PROFILES (no COMPOSE_FILE code).
+
+
+## Session 92: RAG knowledge base MVP: wrap-up, archive and PR
+
+**Date**: 2026-12-17
+**Task**: RAG knowledge base MVP: wrap-up, archive and PR
+**Branch**: `feature/rag-knowledge-base`
+
+### Summary
+
+Committed the complete RAG knowledge base MVP (backend, frontend, deployment config, docs/spec), removed superseded research tasks, archived 12-16-rag-knowledge-base and 12-16-rag-research, and pushed feature/rag-knowledge-base for a PR into develop.
+
+### Main Changes
+
+- Backend: `com.smartresume.knowledge` module, Ollama/OpenAI embedding config, V31 pgvector/pg_trgm migration, document/code ingestion, hybrid RRF retrieval, chat knowledge modes + SSE sources, tests (60 files).
+- Frontend: knowledge base management page/components, router/sidebar entry, AI config embedding tab, chat KB selector/mode/source cards, i18n (23 files).
+- Deploy: pgvector database image, CPU/GPU MinerU sidecar, env-driven Compose profiles, nginx upload limits, update.sh external DB support (7 files).
+- Docs/Spec: README/README.zh-CN/NOTICE/docker README and `.trellis/spec/backend/knowledge-base-rag.md`.
+- Task bookkeeping: removed obsolete evaluation research tasks; archived `12-16-rag-knowledge-base` and `12-16-rag-research` under `.trellis/tasks/archive/2026-12/`.
+
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `023ec66` | (see git log) |
+| `2f4fffd` | (see git log) |
+| `e8d1c8f` | (see git log) |
+| `2c0b2ed` | (see git log) |
+| `b6f2068` | (see git log) |
 
 ### Testing
 
