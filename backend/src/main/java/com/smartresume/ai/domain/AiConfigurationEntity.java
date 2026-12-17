@@ -15,6 +15,11 @@ public class AiConfigurationEntity {
     private String baseUrl;
     private String apiKey;
     private String modelName;
+    private String embeddingVendor;
+    private String embeddingBaseUrl;
+    private String embeddingApiKey;
+    private String embeddingModel;
+    private Integer embeddingDimensions;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -64,6 +69,46 @@ public class AiConfigurationEntity {
 
     public void setModelName(String modelName) {
         this.modelName = modelName;
+    }
+
+    public String getEmbeddingVendor() {
+        return embeddingVendor;
+    }
+
+    public void setEmbeddingVendor(String embeddingVendor) {
+        this.embeddingVendor = embeddingVendor;
+    }
+
+    public String getEmbeddingBaseUrl() {
+        return embeddingBaseUrl;
+    }
+
+    public void setEmbeddingBaseUrl(String embeddingBaseUrl) {
+        this.embeddingBaseUrl = embeddingBaseUrl;
+    }
+
+    public String getEmbeddingApiKey() {
+        return embeddingApiKey;
+    }
+
+    public void setEmbeddingApiKey(String embeddingApiKey) {
+        this.embeddingApiKey = embeddingApiKey;
+    }
+
+    public String getEmbeddingModel() {
+        return embeddingModel;
+    }
+
+    public void setEmbeddingModel(String embeddingModel) {
+        this.embeddingModel = embeddingModel;
+    }
+
+    public Integer getEmbeddingDimensions() {
+        return embeddingDimensions;
+    }
+
+    public void setEmbeddingDimensions(Integer embeddingDimensions) {
+        this.embeddingDimensions = embeddingDimensions;
     }
 
     public LocalDateTime getCreatedAt() {

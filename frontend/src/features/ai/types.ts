@@ -2,11 +2,21 @@ import type { ResumeContent } from '../resume/types'
 
 export type AiVendor = 'OpenAI' | 'Ollama' | 'DeepSeek' | 'Anthropic' | 'Azure OpenAI' | 'Other'
 
+export type EmbeddingVendor = 'OpenAI' | 'Ollama'
+
 export interface AiConfiguration {
   vendor: AiVendor | string
   baseUrl: string
+  apiKey?: string
   modelName: string
   configured: boolean
+  embeddingVendor?: EmbeddingVendor | string | null
+  embeddingBaseUrl?: string | null
+  embeddingApiKey?: string | null
+  embeddingModelName?: string | null
+  embeddingDimensions?: number | null
+  embeddingApiKeyConfigured?: boolean
+  embeddingConfigured?: boolean
 }
 
 export interface AiConfigurationRequest {
@@ -16,7 +26,17 @@ export interface AiConfigurationRequest {
   modelName: string
 }
 
+export interface EmbeddingConfigurationRequest {
+  vendor: EmbeddingVendor | string
+  baseUrl: string
+  apiKey: string
+  modelName: string
+  dimensions?: number
+}
+
 export type AiChatStyle = 'NORMAL' | 'SAVAGE' | 'SARCASTIC'
+
+export type AiKnowledgeMode = 'AUTO' | 'FORCE' | 'OFF'
 
 export interface AiChatMessage {
   role: 'user' | 'assistant' | 'system'
@@ -29,12 +49,29 @@ export interface AiChatRequest {
   conversationId?: string
   resumeId: string
   style?: AiChatStyle
+  knowledgeBaseIds?: string[]
+  knowledgeMode?: AiKnowledgeMode
 }
 
 export interface AiChatEvent {
-  type: 'message' | 'error' | 'done' | 'suggestion'
+  type: 'message' | 'error' | 'done' | 'suggestion' | 'sources'
   content: string
   conversationId?: string
+}
+
+export interface AiChatSource {
+  index: number
+  kbId: string
+  kbName: string
+  sourceType: 'DOCUMENT' | 'CODE'
+  title: string
+  location: string
+  content: string
+}
+
+export interface AiChatSourcesPayload {
+  used: boolean
+  sources: AiChatSource[]
 }
 
 export interface AiChatCompletionResponse {

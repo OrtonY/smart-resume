@@ -240,9 +240,19 @@ docker-compose up -d
 
 **ARM64 主机（Apple Silicon / ARM 服务器）**：请在 `.env` 中设置 `DOCKER_IMAGE_ARCH=arm64`，后端将使用兼容 ARM64 的基础镜像构建。默认值 `x86` 保持原有 x86_64 镜像，x86_64 主机无需修改。
 
+### RAG 知识库：内置 / 外部 MinerU 与外部 PostgreSQL
+
+- 默认 `docker compose up -d` 会额外启动内置 `mineru` 服务（MinerU 3.4.5 CPU pipeline，仅内网 `http://mineru:8000`，不暴露宿主端口）；首次构建/首次解析 PDF 较慢，解析失败自动回退 PDFBox 并标记降级。GPU 模式只需把 `.env` 中的 `MINERU_DEVICE_MODE` 改为 `cuda`（需 NVIDIA GPU + Docker GPU 运行时），Compose 会自动启用内置 `mineru-gpu` 服务并跳过 CPU 服务；无需额外 override 文件。
+- 外部 MinerU：只需在根目录 `.env` 设置 `SMART_RESUME_MINERU_BASE_URL=http://<host>:8000`，`docker compose up -d` 会自动跳过内置 `mineru` 服务（不再需要额外 override 文件）。
+- 外部 PostgreSQL（需 `vector` + `pg_trgm`）：只需在 `.env` 设置 `SMART_RESUME_DB_URL`（以及 `SMART_RESUME_DB_USERNAME`、`SMART_RESUME_DB_PASSWORD`），`docker compose` 会自动停用内置 `database` 并让后端使用该连接串；后端启动前会做扩展/权限预检。`update.sh` 在外部数据库模式下跳过数据库容器/卷校验，`pg_dump`/`--restore-db` 改走连接串。
+- 不配置这些变量时仍使用 Compose 内置数据库与内置 MinerU；外部数据库和外部 MinerU 可以只配置其中一个。
+- `.env.example` 中的 `COMPOSE_PROFILES=...` 行负责根据 `SMART_RESUME_DB_URL` / `SMART_RESUME_MINERU_BASE_URL` / `MINERU_DEVICE_MODE` 自动选择生效的内置服务（db-internal / cpu / cuda），请保留；从旧版本升级时把 `MINERU_DEVICE_MODE` 与 `COMPOSE_PROFILES` 两行补到现有 `.env` 即可。
+
+详细命令和环境变量见 [Docker 部署指南](docker/README.md)。
+
 ### 在线更新
 
-推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`；镜像与 manifest 发布完成后，同一工作流会自动创建 GitHub Release 并生成发布说明。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.5}`，同时保留 `build:` 供本地与首次部署使用。
+推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`；镜像与 manifest 发布完成后，同一工作流会自动创建 GitHub Release 并生成发布说明。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.6}`，同时保留 `build:` 供本地与首次部署使用。
 
 **前置准备**
 

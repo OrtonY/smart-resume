@@ -9,14 +9,19 @@ import com.smartresume.ai.dto.AiInvocationRequest;
 import com.smartresume.ai.dto.suggestion.AiResumeSuggestionPlan;
 import com.smartresume.common.exception.AppException;
 import com.smartresume.common.security.CurrentUserContext;
+import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSourcesPayload;
+import com.smartresume.knowledge.service.KnowledgeChatService;
+import com.smartresume.knowledge.service.KnowledgeChatService.KnowledgeChatResult;
 import com.smartresume.resume.domain.ResumeEntity;
 import com.smartresume.resume.service.ResumeContentService;
 import com.smartresume.resume.service.ResumeLookupService;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import tools.jackson.core.JacksonException;
@@ -116,6 +121,24 @@ public class AiAgentService {
     private final ResumeLookupService resumeLookupService;
     private final ResumeContentService resumeContentService;
     private final JsonMapper objectMapper;
+    private final KnowledgeChatService knowledgeChatService;
+
+    @Autowired
+    public AiAgentService(
+        AiChatService aiChatService,
+        AiChatHistoryService aiChatHistoryService,
+        ResumeLookupService resumeLookupService,
+        ResumeContentService resumeContentService,
+        JsonMapper objectMapper,
+        KnowledgeChatService knowledgeChatService
+    ) {
+        this.aiChatService = aiChatService;
+        this.aiChatHistoryService = aiChatHistoryService;
+        this.resumeLookupService = resumeLookupService;
+        this.resumeContentService = resumeContentService;
+        this.objectMapper = objectMapper;
+        this.knowledgeChatService = knowledgeChatService;
+    }
 
     public AiAgentService(
         AiChatService aiChatService,
@@ -124,11 +147,7 @@ public class AiAgentService {
         ResumeContentService resumeContentService,
         JsonMapper objectMapper
     ) {
-        this.aiChatService = aiChatService;
-        this.aiChatHistoryService = aiChatHistoryService;
-        this.resumeLookupService = resumeLookupService;
-        this.resumeContentService = resumeContentService;
-        this.objectMapper = objectMapper;
+        this(aiChatService, aiChatHistoryService, resumeLookupService, resumeContentService, objectMapper, null);
     }
 
     public Flux<AiChatEvent> streamChat(AiChatRequest request) {
@@ -165,7 +184,7 @@ public class AiAgentService {
                         .reduce(new StringBuilder(), StringBuilder::append, StringBuilder::append)
                         .toString();
 
-                    return buildResponseFlux(fullText, resumeId, conversationId, userId);
+                    return buildResponseFlux(fullText, resumeId, conversationId, userId, preparedChat.knowledge());
                 });
         })
         .onErrorResume(exception -> Flux.just(
@@ -196,17 +215,35 @@ public class AiAgentService {
             request.style()
         );
         AiChatStyle style = aiChatHistoryService.resolveConversationStyle(resume.getId(), conversationId);
-        String systemPrompt = buildSystemPrompt(visibleResumeContentJson, style);
+        KnowledgeChatResult knowledge = KnowledgeChatResult.none();
+        if (knowledgeChatService != null
+            && request.knowledgeBaseIds() != null
+            && !request.knowledgeBaseIds().isEmpty()) {
+            knowledge = knowledgeChatService.prepare(
+                userId,
+                resume.getId(),
+                request.knowledgeBaseIds(),
+                request.knowledgeMode(),
+                request.message()
+            );
+        }
+        String systemPrompt = buildSystemPrompt(visibleResumeContentJson, style, knowledge.contextBlock());
         AiInvocationRequest invocationRequest = new AiInvocationRequest(
             systemPrompt,
             request.message(),
             conversationId,
             AiAgentService::stripSuggestionSentinel
         );
-        return new PreparedChat(resume.getId(), conversationId, userId, invocationRequest);
+        return new PreparedChat(resume.getId(), conversationId, userId, invocationRequest, knowledge);
     }
 
-    private Flux<AiChatEvent> buildResponseFlux(String fullText, String resumeId, String conversationId, long userId) {
+    private Flux<AiChatEvent> buildResponseFlux(
+        String fullText,
+        String resumeId,
+        String conversationId,
+        long userId,
+        KnowledgeChatResult knowledge
+    ) {
         String visibleText = stripSuggestionSentinel(fullText);
         String suggestionJson = aiChatHistoryService.persistSuggestionPlan(
             resumeId,
@@ -224,8 +261,13 @@ public class AiAgentService {
 
         AiChatEvent suggestionEvent = new AiChatEvent("suggestion", suggestionJson, conversationId);
         AiChatEvent doneEvent = new AiChatEvent("done", "", conversationId);
-
-        return textFlux.concatWithValues(suggestionEvent, doneEvent);
+        List<AiChatEvent> trailingEvents = new ArrayList<>();
+        trailingEvents.add(suggestionEvent);
+        if (knowledge != null && knowledge.used()) {
+            trailingEvents.add(new AiChatEvent("sources", serializeSources(knowledge), conversationId));
+        }
+        trailingEvents.add(doneEvent);
+        return textFlux.concatWith(Flux.fromIterable(trailingEvents));
     }
 
     private AiChatCompletionResponse toChatCompletionResponse(
@@ -298,13 +340,30 @@ public class AiAgentService {
     }
 
     private String buildSystemPrompt(String resumeContentJson, AiChatStyle style) {
+        return buildSystemPrompt(resumeContentJson, style, "");
+    }
+
+    private String buildSystemPrompt(String resumeContentJson, AiChatStyle style, String knowledgeContext) {
         String persona = STYLE_PERSONAS.getOrDefault(style, NORMAL_PERSONA);
-        return """
+        String prompt = """
             %s%s
 
             Bound resume content JSON:
             %s
             """.formatted(persona, COMMON_PROMPT_SUFFIX, resumeContentJson);
+        if (knowledgeContext != null && !knowledgeContext.isBlank()) {
+            prompt += "\n\n" + knowledgeContext;
+        }
+        return prompt;
+    }
+
+    private String serializeSources(KnowledgeChatResult knowledge) {
+        try {
+            return objectMapper.writeValueAsString(new KnowledgeSourcesPayload(true, knowledge.sources()));
+        } catch (RuntimeException e) {
+            log.warn("Failed to serialize knowledge sources: {}", e.getMessage());
+            return "{\"used\":true,\"sources\":[]}";
+        }
     }
 
     private String streamErrorMessage(Throwable exception) {
@@ -315,6 +374,12 @@ public class AiAgentService {
         return exception.getMessage() == null ? "AI stream failed" : exception.getMessage();
     }
 
-    private record PreparedChat(String resumeId, String conversationId, long userId, AiInvocationRequest invocationRequest) {
+    private record PreparedChat(
+        String resumeId,
+        String conversationId,
+        long userId,
+        AiInvocationRequest invocationRequest,
+        KnowledgeChatResult knowledge
+    ) {
     }
 }

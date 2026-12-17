@@ -16,7 +16,7 @@ cd "${SCRIPT_DIR}" || exit 1
 STATE_DIR="update-state"
 LOCK_DIR="${STATE_DIR}/update.lock"
 BACKUP_ROOT="backup"
-DEFAULT_APP_VERSION="v1.3.4"
+DEFAULT_APP_VERSION="v1.3.6"
 HEALTH_TIMEOUT_SECONDS="${UPDATE_HEALTH_TIMEOUT_SECONDS:-180}"
 HEALTH_POLL_INTERVAL_SECONDS=3
 KEEP_BACKUPS=5
@@ -65,6 +65,7 @@ usage() {
   - 必须在部署根目录（含 .env 与 docker-compose.yml）执行
   - 更新只替换 APP_VERSION 行，不修改 .env 其他配置，不改动数据库卷，也绝不执行 down -v
   - 更新前备份到 backup/pre-<tag>-<时间>/，健康检查失败会自动回滚旧版本
+  - 外部数据库模式（.env 中设置 SMART_RESUME_DB_URL 时自动识别）：跳过数据库容器/卷校验，pg_dump/psql 使用连接串
   - 环境变量 UPDATE_GITHUB_REPO / UPDATE_GITHUB_WEB_BASE_URL 可覆盖 GitHub Release 读取配置
 EOF
 }
@@ -235,6 +236,42 @@ dc_with_version() {
   APP_VERSION="${version}" "${DC[@]}" "$@"
 }
 
+# True when .env points SMART_RESUME_DB_URL at an external database: docker-compose.yml then
+# deactivates the built-in database profile, so the effective Compose model has no database service.
+is_external_db() {
+  local services
+  services="$(dc config --services 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "${services}" ] && ! printf '%s\n' "${services}" | grep -qx 'database'; then
+    return 0
+  fi
+  return 1
+}
+
+external_db_url() {
+  local url="${SMART_RESUME_DB_URL:-$(get_env_value SMART_RESUME_DB_URL '')}"
+  url="${url#jdbc:}"
+  url="${url%$'\r'}"
+  if [ -z "${url}" ]; then
+    error "外部数据库模式需要在 .env 中设置 SMART_RESUME_DB_URL（jdbc:postgresql://host:5432/db）"
+    return 1
+  fi
+  printf '%s' "${url}"
+}
+
+# Run pg_dump/psql from the pgvector image against the external connection string.
+# Keeping credentials in environment variables avoids placing passwords in command arguments.
+external_pg_tool() {
+  local tool="$1"
+  shift
+  local url username password image
+  url="$(external_db_url)" || return 1
+  username="${SMART_RESUME_DB_USERNAME:-$(get_env_value SMART_RESUME_DB_USERNAME 'postgres')}"
+  password="${SMART_RESUME_DB_PASSWORD:-$(get_env_value SMART_RESUME_DB_PASSWORD '')}"
+  image="${SMART_RESUME_PG_TOOL_IMAGE:-pgvector/pgvector:pg17}"
+  docker run --rm -i -e "PGPASSWORD=${password}" -e "PGUSER=${username}" "${image}" \
+    "${tool}" "$@" --dbname="${url}"
+}
+
 validate_tag() {
   local tag="$1"
   if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -306,6 +343,10 @@ get_volume_created_at() {
 
 database_healthy() {
   local cid status
+  if is_external_db; then
+    # External DB reachability is validated by backend /actuator/health.
+    return 0
+  fi
   cid="$(get_db_container)"
   [ -n "${cid}" ] || return 1
   status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${cid}" 2>/dev/null || true)"
@@ -422,6 +463,10 @@ verify_storage_unchanged() {
   local old_volume="$2"
   local old_volume_created="$3"
   local current_db_cid new_db_id new_volume new_volume_created
+  if is_external_db; then
+    log "外部数据库模式：跳过 database 容器与 PostgreSQL 数据卷校验"
+    return 0
+  fi
   current_db_cid="$(get_db_container)"
   new_db_id=""
   if [ -n "${current_db_cid}" ]; then
@@ -450,9 +495,17 @@ backup_all() {
     cp -a docker/nginx "${backup_dir}/docker/nginx"
   fi
   log "正在备份数据库到 ${backup_dir}/dump.sql.gz ..."
-  if ! dc exec -T database sh -c 'pg_dump --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>"${backup_dir}/pg_dump.stderr" | gzip > "${backup_dir}/dump.sql.gz"; then
-    error "数据库备份失败：$(cat "${backup_dir}/pg_dump.stderr" 2>/dev/null || true)"
-    return 1
+  if is_external_db; then
+    log "检测到外部数据库模式，按 SMART_RESUME_DB_URL 使用 pg_dump 备份 ..."
+    if ! external_pg_tool pg_dump --clean --if-exists 2>"${backup_dir}/pg_dump.stderr" | gzip > "${backup_dir}/dump.sql.gz"; then
+      error "外部数据库备份失败：$(cat "${backup_dir}/pg_dump.stderr" 2>/dev/null || true)"
+      return 1
+    fi
+  else
+    if ! dc exec -T database sh -c 'pg_dump --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>"${backup_dir}/pg_dump.stderr" | gzip > "${backup_dir}/dump.sql.gz"; then
+      error "数据库备份失败：$(cat "${backup_dir}/pg_dump.stderr" 2>/dev/null || true)"
+      return 1
+    fi
   fi
   if [ ! -s "${backup_dir}/dump.sql.gz" ]; then
     error "数据库备份文件为空"
@@ -562,17 +615,26 @@ run_update() {
   fi
   log "开始更新：${old_version} -> ${TAG}（requestId: ${request_id:-<none>}）"
 
-  db_container="$(get_db_container)"
-  if [ -z "${db_container}" ]; then
-    error "未找到 database 容器，请确认服务已启动且当前目录为正确部署目录"
-    write_status "failed" "${TAG}" "${old_version}" "未找到 database 容器" "${started_at}" "$(iso_now)" "${request_id}"
-    exit 1
+  if is_external_db; then
+    # Non-empty sentinel keeps the existing rollback guard path enabled; verify_storage_unchanged
+    # returns immediately for external databases.
+    DB_CONTAINER_AT_START="external"
+    PG_VOLUME_AT_START=""
+    PG_VOLUME_CREATED_AT_START=""
+    log "检测到外部数据库模式：跳过 database 容器与 PostgreSQL 数据卷校验"
+  else
+    db_container="$(get_db_container)"
+    if [ -z "${db_container}" ]; then
+      error "未找到 database 容器，请确认服务已启动且当前目录为正确部署目录（或已在 .env 的 SMART_RESUME_DB_URL 配置外部数据库）"
+      write_status "failed" "${TAG}" "${old_version}" "未找到 database 容器" "${started_at}" "$(iso_now)" "${request_id}"
+      exit 1
+    fi
+    DB_CONTAINER_AT_START="$(docker inspect -f '{{.Id}}' "${db_container}" 2>/dev/null || true)"
+    PG_VOLUME_AT_START="$(get_postgres_volume "${db_container}")"
+    PG_VOLUME_CREATED_AT_START="$(get_volume_created_at "${PG_VOLUME_AT_START}")"
+    log "数据库容器: ${DB_CONTAINER_AT_START}"
+    log "PostgreSQL 数据卷: ${PG_VOLUME_AT_START}（CreatedAt: ${PG_VOLUME_CREATED_AT_START}）"
   fi
-  DB_CONTAINER_AT_START="$(docker inspect -f '{{.Id}}' "${db_container}" 2>/dev/null || true)"
-  PG_VOLUME_AT_START="$(get_postgres_volume "${db_container}")"
-  PG_VOLUME_CREATED_AT_START="$(get_volume_created_at "${PG_VOLUME_AT_START}")"
-  log "数据库容器: ${DB_CONTAINER_AT_START}"
-  log "PostgreSQL 数据卷: ${PG_VOLUME_AT_START}（CreatedAt: ${PG_VOLUME_CREATED_AT_START}）"
 
   timestamp="$(date -u +%Y%m%d-%H%M%S)"
   backup_dir="${BACKUP_ROOT}/pre-${TAG}-${timestamp}"
@@ -626,7 +688,7 @@ run_update() {
 
 run_restore_db() {
   local dump_file="$1"
-  local started_at current_version db_container backup_file
+  local started_at current_version db_container backup_file restore_ok
   local db_container_id volume_name volume_created
 
   preflight_common
@@ -657,23 +719,40 @@ run_restore_db() {
   acquire_lock
   started_at="$(iso_now)"
   current_version="$(get_env_value APP_VERSION "${DEFAULT_APP_VERSION}")"
-  db_container="$(get_db_container)"
-  if [ -z "${db_container}" ]; then
-    error "未找到 database 容器，无法恢复数据库"
-    exit 1
+  if is_external_db; then
+    db_container="external"
+    db_container_id=""
+    volume_name=""
+    volume_created=""
+    log "检测到外部数据库模式：通过连接串执行 pg_dump / psql（不依赖 database 容器）"
+  else
+    db_container="$(get_db_container)"
+    if [ -z "${db_container}" ]; then
+      error "未找到 database 容器，无法恢复数据库（或已在 .env 的 SMART_RESUME_DB_URL 配置外部数据库）"
+      exit 1
+    fi
+    db_container_id="$(docker inspect -f '{{.Id}}' "${db_container}" 2>/dev/null || true)"
+    volume_name="$(get_postgres_volume "${db_container}")"
+    volume_created="$(get_volume_created_at "${volume_name}")"
   fi
-  db_container_id="$(docker inspect -f '{{.Id}}' "${db_container}" 2>/dev/null || true)"
-  volume_name="$(get_postgres_volume "${db_container}")"
-  volume_created="$(get_volume_created_at "${volume_name}")"
 
   mkdir -p "${BACKUP_ROOT}"
   backup_file="${BACKUP_ROOT}/pre-restore-$(date -u +%Y%m%d-%H%M%S).sql.gz"
   log "备份当前数据库到 ${backup_file} ..."
-  if ! dc exec -T database sh -c 'pg_dump --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>"${BACKUP_ROOT}/pre_restore.stderr" | gzip > "${backup_file}"; then
-    error "备份当前数据库失败，中止恢复：$(cat "${BACKUP_ROOT}/pre_restore.stderr" 2>/dev/null || true)"
-    rm -f "${backup_file}" "${BACKUP_ROOT}/pre_restore.stderr"
-    write_status "failed" "${current_version}" "${current_version}" "恢复前备份数据库失败，已中止" "${started_at}" "$(iso_now)" ""
-    exit 1
+  if is_external_db; then
+    if ! external_pg_tool pg_dump --clean --if-exists 2>"${BACKUP_ROOT}/pre_restore.stderr" | gzip > "${backup_file}"; then
+      error "备份当前外部数据库失败，中止恢复：$(cat "${BACKUP_ROOT}/pre_restore.stderr" 2>/dev/null || true)"
+      rm -f "${backup_file}" "${BACKUP_ROOT}/pre_restore.stderr"
+      write_status "failed" "${current_version}" "${current_version}" "恢复前备份数据库失败，已中止" "${started_at}" "$(iso_now)" ""
+      exit 1
+    fi
+  else
+    if ! dc exec -T database sh -c 'pg_dump --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>"${BACKUP_ROOT}/pre_restore.stderr" | gzip > "${backup_file}"; then
+      error "备份当前数据库失败，中止恢复：$(cat "${BACKUP_ROOT}/pre_restore.stderr" 2>/dev/null || true)"
+      rm -f "${backup_file}" "${BACKUP_ROOT}/pre_restore.stderr"
+      write_status "failed" "${current_version}" "${current_version}" "恢复前备份数据库失败，已中止" "${started_at}" "$(iso_now)" ""
+      exit 1
+    fi
   fi
   rm -f "${BACKUP_ROOT}/pre_restore.stderr"
   if [ ! -s "${backup_file}" ] || ! gzip -t "${backup_file}" 2>/dev/null; then
@@ -689,7 +768,18 @@ run_restore_db() {
   fi
 
   log "正在从 ${dump_file} 恢复数据库..."
-  if ! gunzip -c "${dump_file}" | dc exec -T database sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>"${BACKUP_ROOT}/restore.stderr"; then
+  if is_external_db; then
+    restore_ok=1
+    if ! gunzip -c "${dump_file}" | external_pg_tool psql -v ON_ERROR_STOP=1 >/dev/null 2>"${BACKUP_ROOT}/restore.stderr"; then
+      restore_ok=0
+    fi
+  else
+    restore_ok=1
+    if ! gunzip -c "${dump_file}" | dc exec -T database sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>"${BACKUP_ROOT}/restore.stderr"; then
+      restore_ok=0
+    fi
+  fi
+  if [ "${restore_ok}" -ne 1 ]; then
     error "数据库恢复失败：$(tail -n 20 "${BACKUP_ROOT}/restore.stderr" 2>/dev/null || true)"
     error "恢复前的数据库备份保留在：${backup_file}"
     log "重新启动 backend 服务..."

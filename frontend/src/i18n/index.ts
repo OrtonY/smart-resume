@@ -11,6 +11,7 @@ import zhAi from './locales/zh-CN/ai.json'
 import zhShare from './locales/zh-CN/share.json'
 import zhSystem from './locales/zh-CN/system.json'
 import zhApplication from './locales/zh-CN/application.json'
+import zhKnowledge from './locales/zh-CN/knowledge.json'
 
 import enCommon from './locales/en-US/common.json'
 import enAuth from './locales/en-US/auth.json'
@@ -21,6 +22,7 @@ import enAi from './locales/en-US/ai.json'
 import enShare from './locales/en-US/share.json'
 import enSystem from './locales/en-US/system.json'
 import enApplication from './locales/en-US/application.json'
+import enKnowledge from './locales/en-US/knowledge.json'
 
 export const SUPPORTED_LANGUAGES = ['zh-CN', 'en-US'] as const
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
@@ -45,6 +47,7 @@ void i18n
         share: zhShare,
         system: zhSystem,
         application: zhApplication,
+        knowledge: zhKnowledge,
       },
       'en-US': {
         common: enCommon,
@@ -56,11 +59,12 @@ void i18n
         share: enShare,
         system: enSystem,
         application: enApplication,
+        knowledge: enKnowledge,
       },
     },
     fallbackLng: 'zh-CN',
     supportedLngs: SUPPORTED_LANGUAGES,
-    ns: ['common', 'auth', 'workspace', 'interview', 'template', 'ai', 'share', 'system', 'application'],
+    ns: ['common', 'auth', 'workspace', 'interview', 'template', 'ai', 'share', 'system', 'application', 'knowledge'],
     defaultNS: 'common',
     detection: {
       order: ['localStorage', 'navigator'],
