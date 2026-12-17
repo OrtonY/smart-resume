@@ -252,7 +252,7 @@ See the [Docker Deployment Guide](docker/README.md) for commands and environment
 
 ### Online Updates
 
-Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The same workflow automatically creates the GitHub Release with generated release notes once the images and manifest are published. The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.6}` while keeping `build:` for local and first-time builds.
+Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The same workflow automatically creates the GitHub Release with generated release notes once the images and manifest are published. The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.7}` while keeping `build:` for local and first-time builds.
 
 **Prerequisites**
 
