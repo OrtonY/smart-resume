@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 86
-- **Last Active**: 2026-12-16
+- **Total Sessions**: 92
+- **Last Active**: 2026-12-17
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~915 | Active |
+| `journal-2.md` | ~1050 | Active |
 | `journal-1.md` | ~1980 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,12 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 92 | 2026-12-17 | RAG knowledge base MVP: wrap-up, archive and PR | `023ec66`, `2f4fffd`, `e8d1c8f`, `2c0b2ed`, `b6f2068` | `feature/rag-knowledge-base` |
+| 91 | 2026-12-17 | CPU/GPU also switched purely from .env | `-` | `feature/rag-knowledge-base` |
+| 90 | 2026-12-17 | Simplify external DB / MinerU switching to pure .env | `-` | `feature/rag-knowledge-base` |
+| 89 | 2026-12-17 | PRD 第 10 点补全（内置 MinerU / GPU / 外部数据库与 MinerU / update.sh） | `-` | `feature/rag-knowledge-base` |
+| 88 | 2026-12-17 | AI 配置表单优化（API Key 回填 / Embedding 表单 / 获取模型） | `-` | `feature/rag-knowledge-base` |
+| 87 | 2026-12-16 | RAG 知识库 MVP（Embedding + 代码/文档摄取 + 简历对话接入） | `-` | `feature/rag-knowledge-base` |
 | 86 | 2026-12-16 | Update check via releases/latest redirect, rate-limit backoff, and update card layout | `d182ab2`, `0208fc4`, `c41ac2e`, `6e63d5f` | `feature/update-redirect-rate-limit-ui` |
 | 85 | 2026-12-16 | 在线版本更新：检查更新 + 安全更新流程（PR #76） | `81fafc8`, `3eb6810`, `885144e` | `feature/online-update` |
 | 84 | 2026-12-16 | 后端升级 Spring Boot 4.2 + Spring AI 2.1（PR #75） | `9341b49`, `5188816`, `9a29cc5`, `15045a0` | `feature/spring-boot-4-spring-ai-2-upgrade` |
