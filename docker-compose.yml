@@ -1,9 +1,42 @@
 version: '3.8'
 
+# Shared MinerU sidecar definition. Only one of mineru (CPU) / mineru-gpu (GPU) is active;
+# both answer to the internal alias "mineru" so the backend keeps using http://mineru:8000.
+x-mineru-common: &mineru-common
+  image: ${MINERU_IMAGE:-smart-resume-mineru:3.4.5}
+  build:
+    context: ./docker/mineru
+    dockerfile: Dockerfile
+    args:
+      MINERU_VERSION: ${MINERU_VERSION:-3.4.5}
+  restart: unless-stopped
+  shm_size: "2gb"
+  mem_limit: ${MINERU_MEMORY_LIMIT:-6g}
+  volumes:
+    - mineru_models:/root/.cache
+  networks:
+    smart-resume-network:
+      aliases:
+        - mineru
+  healthcheck:
+    test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "5", "http://127.0.0.1:8000/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 10
+    start_period: 120s
+
+x-mineru-env: &mineru-env
+  MINERU_MODEL_SOURCE: ${MINERU_MODEL_SOURCE:-modelscope}
+  MINERU_API_MAX_CONCURRENT_REQUESTS: ${MINERU_API_MAX_CONCURRENT_REQUESTS:-1}
+  MINERU_PROCESSING_WINDOW_SIZE: ${MINERU_PROCESSING_WINDOW_SIZE:-16}
+
 services:
   # PostgreSQL 数据库
   database:
-    image: postgres:17
+    # .env COMPOSE_PROFILES activates db-internal only while SMART_RESUME_DB_URL is unset.
+    profiles: ["db-internal"]
+    # pgvector image is a drop-in replacement for postgres:17 and ships the vector extension.
+    image: pgvector/pgvector:pg17
     container_name: smart-resume-db
     restart: unless-stopped
     environment:
@@ -24,6 +57,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # MinerU PDF -> Markdown sidecar (CPU). Internal-only (no published host port).
+  # .env owns the switch: COMPOSE_PROFILES activates the "cpu" or "cuda" profile derived from
+  # MINERU_DEVICE_MODE, and activates neither when SMART_RESUME_MINERU_BASE_URL points externally.
+  mineru:
+    <<: *mineru-common
+    profiles: ["cpu"]
+    container_name: smart-resume-mineru
+    environment:
+      <<: *mineru-env
+      MINERU_DEVICE_MODE: cpu
+
+  # GPU variant, activated by the "cuda" profile from .env COMPOSE_PROFILES.
+  mineru-gpu:
+    <<: *mineru-common
+    profiles: ["cuda"]
+    container_name: smart-resume-mineru-gpu
+    gpus: all
+    environment:
+      <<: *mineru-env
+      MINERU_DEVICE_MODE: cuda
+
   # Spring Boot 后端
   backend:
     image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.5}
@@ -38,11 +92,14 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-prod}
-      SMART_RESUME_DB_URL: jdbc:postgresql://database:5432/${DB_NAME:-smart_resume}
-      SMART_RESUME_DB_USERNAME: ${DB_USER:-postgres}
-      SMART_RESUME_DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      SMART_RESUME_DB_URL: ${SMART_RESUME_DB_URL:-jdbc:postgresql://database:5432/${DB_NAME:-smart_resume}}
+      SMART_RESUME_DB_USERNAME: ${SMART_RESUME_DB_USERNAME:-${DB_USER:-postgres}}
+      SMART_RESUME_DB_PASSWORD: ${SMART_RESUME_DB_PASSWORD:-${DB_PASSWORD:-postgres}}
       SMART_RESUME_BACKEND_PORT: 8080
       SMART_RESUME_TOKEN_SECRET: ${TOKEN_SECRET:-change-me-in-production}
+      SMART_RESUME_KNOWLEDGE_DIR: /app/data/knowledge
+      SMART_RESUME_MINERU_BASE_URL: ${SMART_RESUME_MINERU_BASE_URL:-http://mineru:8000}
+      SMART_RESUME_MINERU_BACKEND: ${SMART_RESUME_MINERU_BACKEND:-pipeline}
       SMART_RESUME_UPDATE_STATE_DIR: /app/update-state
       SMART_RESUME_UPDATE_GITHUB_REPO: ${UPDATE_GITHUB_REPO:-OrtonY/smart-resume}
       SMART_RESUME_UPDATE_WEB_BASE_URL: ${UPDATE_GITHUB_WEB_BASE_URL:-https://github.com}
@@ -53,11 +110,19 @@ services:
       - backend_logs:/app/logs
       - maven_cache:/root/.m2
       - ./update-state:/app/update-state
+      - knowledge_data:/app/data/knowledge
     networks:
       - smart-resume-network
     depends_on:
       database:
         condition: service_healthy
+        required: false
+      mineru:
+        condition: service_healthy
+        required: false
+      mineru-gpu:
+        condition: service_healthy
+        required: false
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
       interval: 30s
@@ -127,4 +192,8 @@ volumes:
   maven_cache:
     driver: local
   nginx_logs:
+    driver: local
+  knowledge_data:
+    driver: local
+  mineru_models:
     driver: local

@@ -5,7 +5,7 @@ version: '3.8'
 services:
   # 仅启动数据库
   database:
-    image: postgres:17
+    image: pgvector/pgvector:pg17
     container_name: smart-resume-db-dev
     restart: unless-stopped
     environment:
