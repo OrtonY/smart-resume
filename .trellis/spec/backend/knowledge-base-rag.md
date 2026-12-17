@@ -20,6 +20,7 @@
   - `PUT /api/ai/configuration` keeps existing chat-only semantics and never clears embedding.
   - `PUT /api/ai/configuration/embedding` body `{vendor, baseUrl, apiKey, modelName, dimensions}`; `vendor ∈ {Ollama, OpenAI}`; blank `modelName` clears embedding config.
 - Knowledge API: `GET/POST /api/knowledge-bases`, `GET/DELETE /api/knowledge-bases/{id}`, `POST /{id}/documents` (multipart repeated `files`), `POST /{id}/repository` (multipart `file` `.zip`), `POST /{id}/reindex`, `GET /{id}/jobs/{jobId}`, `POST /api/knowledge-bases/search`.
+- Content viewing API (read-only, ownership enforced): `GET /api/knowledge-bases/{id}/files/content?path=...` (CODE only) returns `{path, language, content, truncated, sizeBytes}`; `GET /api/knowledge-bases/{id}/documents/{documentId}/content` (DOCUMENT only) returns `{id, filename, status, errorMessage, content}` by joining stored chunks ordered by `chunk_index`. Never re-parses documents or calls MinerU.
 - Chat request additions: `knowledgeBaseIds?: string[]`, `knowledgeMode?: AUTO|FORCE|OFF` on `POST /api/ai/chat` and `/api/ai/chat/stream`. The stream may emit `{type:"sources", content:"<JSON {used,sources}>"}` between `suggestion` and `done`.
 - Internal beans: `EmbeddingGateway`, `KnowledgeChunker`/`DocumentChunker`/`CodeChunker`, `CodeArchiveExtractor`, `KnowledgeIngestionService`, `KnowledgeRetrievalService`, `KnowledgeChatService`, `KnowledgeTriggerClassifier`.
 
@@ -37,6 +38,8 @@
   - Java uses JavaParser (3.28.2) for class/method line-range chunks + outline; Python/JS/TS use heuristic top-level symbol regex; other languages use 60-line windows with 10-line overlap. Chunk metadata holds `path`, `language`, `symbol`, `kind`, `startLine`, `endLine`.
   - Document chunks: `source_ref = documentId`, metadata holds `filename` + `headingPath`; PDF text fallback is marked `PARTIAL` with a readable warning (MinerU base URL can be configured via `app.knowledge.mineru-base-url`/`SMART_RESUME_MINERU_BASE_URL`).
   - `indexMode`: `FULL` when embeddings were written; `LEXICAL_ONLY` when no embedding is configured or embedding failed before any vector; `LITE` for large repos (over FULL limits) or configured embedding with too many chunks.
+  - Error state clearing: `KnowledgeBaseService.updateStatus()` and document success updates must persist `NULL` error_message. MyBatis-Flex `BaseMapper.update(entity)` ignores null fields by default, so use `update(entity, false)` (after loading the entity from DB so untouched fields keep their values) or an explicit `UpdateChain`; never rely on `setErrorMessage(null)` + `update(entity)`. Job start (`markBaseProcessing`) clears the old KB error; successful document reparse sets `error_message = NULL`; empty error joins normalize to `null`, not `""`.
+  - File viewing: CODE file path is normalized (`\` → `/`) and resolved via `KnowledgeStorage.resolveUnder(repoRoot, path)`; reject blank/absolute/drive-prefixed/NUL paths (`400 pathEscape`), missing/non-regular/symlink targets (`404 fileNotFound`), NUL-containing binary content (`400 fileNotViewable`), wrong KB type (`400 codeKbViewRequired` / `documentKbViewRequired`), and foreign/missing documents (`404 documentNotFound`). Leading 512KB is returned with `truncated=true` when larger; response language uses `CodeLanguageRules.detectLanguage`. Document content only reads `knowledge_chunks` for that KB/document/user; FAILED documents return empty content plus stored status/errorMessage.
 - **Retrieval**
   - Only the current user's `READY`/`PARTIAL` bases are searched. Embedding configured → query embedding + pgvector cosine candidates filtered by `embedding_model`, plus pg_trgm candidates (`similarity`/`word_similarity`, CJK bigram terms); fuse with RRF (`k=60`, lexical weight 0.8 when vector is active, 1.0 when lexical-only). No embedding config or embedding failure → lexical only.
   - `KnowledgeSearchHit.path/startLine/endLine` for code; `title/headingPath` for documents. Chat source location for code is `path:startLine-endLine`.
@@ -73,6 +76,9 @@
 | No hits in triggered turn | `used:true, sources:[]` + model instruction to state no evidence |
 | PostgreSQL lacks `vector`/`pg_trgm`, or role cannot create them | Startup preflight fails before Flyway with `RAG 数据库预检失败…` telling the operator to use pgvector image / install extensions / grant permission |
 | PDF parsed via PDFBox (MinerU not configured, failed, timed out) | document status `PARTIAL`, warning explains fallback; PDFBox text empty → document `FAILED` |
+| Reindex/upload succeeds after a previous failure | KB `error_message` and recovered document `error_message` written as SQL `NULL` (not stale) |
+| View file on wrong KB type / traversal path / binary / missing | 400 `codeKbViewRequired` / `documentKbViewRequired` / `pathEscape` / `fileNotViewable`, 404 `fileNotFound` / `documentNotFound` |
+| Document content requested for foreign or missing document | 404 `documentNotFound`; no existence leak |
 | External DB used with `update.sh` | no `database` container/volume checks; pg_dump/psql via connection string; health relies on backend/nginx endpoints |
 
 ### 5. Good/Base/Bad Cases
@@ -95,6 +101,8 @@
 - `AiAgentServiceKnowledgeTest`: FORCE injects context and emits `sources` before `done`; used-but-empty emits event; no KB selection has no sources event and no extra call.
 - `DocumentParsingServiceMineruTest`: stub HTTP receives multipart `files` + `return_md` + `backend=pipeline`, reads `results.*.md_content`; HTTP 503 falls back to PDFBox with `PARTIAL` warning; unconfigured MinerU fallback warning.
 - `RagDatabasePreflightConfigTest`: H2 skipped; installed extensions pass; missing `vector` throws pgvector guidance; CREATE EXTENSION permission failure has readable message.
+- `KnowledgeContentServiceTest`: file read/language/size, 512KB truncation flag, traversal/absolute/drive rejection, binary + missing file errors, wrong KB type rejection, document chunk join with `\n\n`, foreign document 404.
+- `KnowledgeBaseServiceTest` + `KnowledgeIngestionServiceReindexTest`: `updateStatus` persists null/new `errorMessage` through `update(entity, false)`; successful reindex clears both KB-level and document-level previous errors and emits no join artifact when there are no errors.
 
 ### 7. Wrong vs Correct
 
@@ -134,4 +142,16 @@ if (ids != null && !ids.isEmpty()) { injectKnowledge(...); } // every turn
 ```java
 if ("OFF".equals(mode)) return none();
 if ("AUTO".equals(mode) && !classifier.shouldUse(resumeId, message, bases)) return none();
+```
+
+#### Wrong
+```java
+entity.setErrorMessage(null);
+baseMapper.update(entity); // MyBatis-Flex ignores null fields, stale DB error remains
+```
+
+#### Correct
+```java
+entity.setErrorMessage(errorMessage);
+baseMapper.update(entity, false); // entity was loaded from DB first; explicit nulls persist
 ```

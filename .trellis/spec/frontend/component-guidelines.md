@@ -71,6 +71,18 @@ const normalized = normalizeMarkdownBoldForCjk(content)
 
 ## Streaming API Components
 
+### Convention: Overflowing Modal Content Scrolls Inside the Modal
+
+**What**: Modals with dynamic content (search results, file trees, file viewers, upload forms) must constrain their own height to the viewport and scroll internally rather than growing past the viewport or pushing the page. Put action buttons in `ResponsiveModal` `footer` (and duplicate via `mobileFooter` when using custom footer JSX) so they never scroll away or get covered by toasts.
+
+**Why**: Tall modals hide their own actions on small screens, and global toasts/validation messages stacked over the modal obscure the form. Inline `Alert` feedback inside the modal avoids overlap and keeps errors next to the input.
+
+**How to apply**:
+- Build a flex column chain: `styles.body` gets `display:flex; flex-direction:column; minHeight:0; height/maxHeight + overflow`, inner wrapper `flex:1; minHeight:0`, scroll area `flex:1; minHeight:0; overflow-y:auto`.
+- `ResponsiveModal` strips `height`/`maxHeight`/`overflow` on mobile and makes its drawer body flex; keep the same inner flex/overflow classes so mobile scrolls inside the drawer.
+- On success close the modal first, then show the page-level `message.success`.
+- Use `Popover`/`Dropdown` portal for fetched option pickers (for example AI model list) instead of rendering the list inline inside the form, which shifts layout.
+
 ### Convention: Authenticated SSE Uses Fetch Helpers
 
 **What**: Authenticated Server-Sent Events should use the shared fetch-based SSE helpers from `lib/sse/streamEvents.ts`, not native `EventSource`.
