@@ -1,6 +1,7 @@
 import {
   ArrowLeftOutlined,
   CopyOutlined,
+  DatabaseOutlined,
   DeleteOutlined,
   EyeOutlined,
   EyeInvisibleOutlined,
@@ -781,6 +782,11 @@ function ResumeListView({
                         {t('actions.applicationCenter')}
                       </Button>
                     </Link>
+                    <Link to="/app/knowledge-bases" onClick={() => setMobileMenuOpen(false)}>
+                      <Button icon={<DatabaseOutlined />} block>
+                        {t('actions.knowledgeBase')}
+                      </Button>
+                    </Link>
                     <AiConfigurationButton />
                     <Link to="/app/recycle-bin" onClick={() => setMobileMenuOpen(false)}>
                       <Button icon={<InboxOutlined />} block>
@@ -804,6 +810,9 @@ function ResumeListView({
                 </Link>
                 <Link to="/app/applications">
                   <Button icon={<SendOutlined />}>{t('actions.applicationCenter')}</Button>
+                </Link>
+                <Link to="/app/knowledge-bases">
+                  <Button icon={<DatabaseOutlined />}>{t('actions.knowledgeBase')}</Button>
                 </Link>
                 <AiConfigurationButton />
                 <Link to="/app/recycle-bin">

@@ -18,6 +18,7 @@ import type {
   AiResumeScoreResponse,
   AiConfiguration,
   AiConfigurationRequest,
+  EmbeddingConfigurationRequest,
   AiResumeSuggestionStatus,
   ListModelsRequest,
   ListModelsResponse,
@@ -39,6 +40,13 @@ export async function getAiConfiguration() {
 
 export async function saveAiConfiguration(payload: AiConfigurationRequest) {
   return requestJson<AiConfiguration>('/api/ai/configuration', {
+    method: 'PUT',
+    body: payload,
+  })
+}
+
+export async function saveEmbeddingConfiguration(payload: EmbeddingConfigurationRequest) {
+  return requestJson<AiConfiguration>('/api/ai/configuration/embedding', {
     method: 'PUT',
     body: payload,
   })
