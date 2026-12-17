@@ -36,9 +36,20 @@ public final class AiDtos {
     public record AiConfigurationResponse(
         String vendor,
         String baseUrl,
+        String apiKey,
         String modelName,
-        boolean configured
+        boolean configured,
+        String embeddingVendor,
+        String embeddingBaseUrl,
+        String embeddingApiKey,
+        String embeddingModelName,
+        Integer embeddingDimensions,
+        boolean embeddingApiKeyConfigured,
+        boolean embeddingConfigured
     ) {
+        public AiConfigurationResponse(String vendor, String baseUrl, String modelName, boolean configured) {
+            this(vendor, baseUrl, "", modelName, configured, null, null, null, null, null, false, false);
+        }
     }
 
     public record AiConfigurationRequest(
@@ -50,14 +61,28 @@ public final class AiDtos {
     ) {
     }
 
+    public record EmbeddingConfigurationRequest(
+        String vendor,
+        String baseUrl,
+        String apiKey,
+        String modelName,
+        Integer dimensions
+    ) {
+    }
+
     public record AiChatRequest(
         @NotBlank(message = "{validation.ai.messageRequired}")
         String message,
         String conversationId,
         @NotBlank(message = "{validation.ai.resumeIdRequired}")
         String resumeId,
-        String style
+        String style,
+        List<String> knowledgeBaseIds,
+        String knowledgeMode
     ) {
+        public AiChatRequest(String message, String conversationId, String resumeId, String style) {
+            this(message, conversationId, resumeId, style, null, null);
+        }
     }
 
     public record AiResumeScoreRequest(

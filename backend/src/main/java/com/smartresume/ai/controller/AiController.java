@@ -15,6 +15,7 @@ import com.smartresume.ai.dto.AiDtos.AiResumeTranslationResponse;
 import com.smartresume.ai.dto.AiDtos.AiSuggestionStatusUpdateRequest;
 import com.smartresume.ai.dto.AiDtos.AiConfigurationRequest;
 import com.smartresume.ai.dto.AiDtos.AiConfigurationResponse;
+import com.smartresume.ai.dto.AiDtos.EmbeddingConfigurationRequest;
 import com.smartresume.ai.dto.AiDtos.AiResumeScoreRequest;
 import com.smartresume.ai.dto.AiDtos.AiResumeScoreResponse;
 import com.smartresume.ai.dto.AiDtos.ListModelsRequest;
@@ -84,6 +85,16 @@ public class AiController {
     @PutMapping("/configuration")
     public ApiResponse<AiConfigurationResponse> saveConfiguration(@Valid @RequestBody AiConfigurationRequest request) {
         return ApiResponse.success(aiConfigurationService.saveConfiguration(request), "AI configuration saved");
+    }
+
+    @PutMapping("/configuration/embedding")
+    public ApiResponse<AiConfigurationResponse> saveEmbeddingConfiguration(
+        @RequestBody EmbeddingConfigurationRequest request
+    ) {
+        return ApiResponse.success(
+            aiConfigurationService.saveEmbeddingConfiguration(request),
+            "Embedding configuration saved"
+        );
     }
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
