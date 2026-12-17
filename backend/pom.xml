@@ -35,6 +35,7 @@
 		<pdfbox.version>3.0.7</pdfbox.version>
 		<poi.version>5.5.1</poi.version>
 		<commonmark.version>0.28.0</commonmark.version>
+		<javaparser.version>3.28.2</javaparser.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -111,6 +112,11 @@
 			<groupId>org.commonmark</groupId>
 			<artifactId>commonmark</artifactId>
 			<version>${commonmark.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.javaparser</groupId>
+			<artifactId>javaparser-core</artifactId>
+			<version>${javaparser.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -39,7 +39,7 @@ COPY --from=builder-arm64 /app/target/*.jar app.jar
 RUN chown -R spring:spring /app
 
 # 创建日志目录
-RUN mkdir -p /app/logs && chown -R spring:spring /app/logs
+RUN mkdir -p /app/logs /app/data/knowledge && chown -R spring:spring /app/logs /app/data/knowledge
 
 # 切换到非 root 用户
 USER spring:spring
@@ -91,7 +91,7 @@ COPY --from=builder-x86 /app/target/*.jar app.jar
 RUN chown -R spring:spring /app
 
 # 创建日志目录
-RUN mkdir -p /app/logs && chown -R spring:spring /app/logs
+RUN mkdir -p /app/logs /app/data/knowledge && chown -R spring:spring /app/logs /app/data/knowledge
 
 # 切换到非 root 用户
 USER spring:spring

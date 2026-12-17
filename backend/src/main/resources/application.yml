@@ -17,6 +17,9 @@ spring:
 server:
   port: ${SMART_RESUME_BACKEND_PORT:8080}
 
+spring.servlet.multipart.max-file-size: ${SMART_RESUME_MULTIPART_MAX_FILE_SIZE:320MB}
+spring.servlet.multipart.max-request-size: ${SMART_RESUME_MULTIPART_MAX_REQUEST_SIZE:340MB}
+
 mybatis-flex:
   global-config:
     normal-value-of-logic-delete: false
@@ -40,3 +43,18 @@ app:
     cache-minutes: ${SMART_RESUME_UPDATE_CACHE_MINUTES:10}
     timeout-seconds: ${SMART_RESUME_UPDATE_TIMEOUT_SECONDS:5}
     updater-enabled: ${SMART_RESUME_UPDATE_UPDATER_ENABLED:}
+  knowledge:
+    root-dir: ${SMART_RESUME_KNOWLEDGE_DIR:./data/knowledge}
+    max-archive-bytes: ${SMART_RESUME_KNOWLEDGE_MAX_ARCHIVE_BYTES:314572800}
+    max-extracted-bytes: ${SMART_RESUME_KNOWLEDGE_MAX_EXTRACTED_BYTES:838860800}
+    max-file-count: ${SMART_RESUME_KNOWLEDGE_MAX_FILE_COUNT:20000}
+    max-files-per-user: ${SMART_RESUME_KNOWLEDGE_MAX_FILES_PER_USER:20}
+    max-indexable-file-bytes: ${SMART_RESUME_KNOWLEDGE_MAX_INDEXABLE_FILE_BYTES:2097152}
+    max-document-bytes: ${SMART_RESUME_KNOWLEDGE_MAX_DOCUMENT_BYTES:314572800}
+    full-max-files: ${SMART_RESUME_KNOWLEDGE_FULL_MAX_FILES:3000}
+    full-max-text-bytes: ${SMART_RESUME_KNOWLEDGE_FULL_MAX_TEXT_BYTES:31457280}
+    embedding-batch-size: ${SMART_RESUME_KNOWLEDGE_EMBEDDING_BATCH_SIZE:16}
+    max-chunks-per-kb: ${SMART_RESUME_KNOWLEDGE_MAX_CHUNKS_PER_KB:60000}
+    mineru-base-url: ${SMART_RESUME_MINERU_BASE_URL:}
+    mineru-backend: ${SMART_RESUME_MINERU_BACKEND:pipeline}
+    mineru-timeout-seconds: ${SMART_RESUME_MINERU_TIMEOUT_SECONDS:300}
