@@ -2,6 +2,8 @@ import { request } from '../../../lib/http/apiClient'
 import type {
   KnowledgeBase,
   KnowledgeBaseCreateRequest,
+  KnowledgeDocumentContent,
+  KnowledgeFileContent,
   KnowledgeJob,
   KnowledgeSearchRequest,
   KnowledgeSearchResponse,
@@ -75,4 +77,16 @@ export function searchKnowledgeBases(payload: KnowledgeSearchRequest) {
     method: 'POST',
     body: payload,
   })
+}
+
+export function getKnowledgeFileContent(id: string, path: string) {
+  return request<KnowledgeFileContent>(
+    `/api/knowledge-bases/${encodeURIComponent(id)}/files/content?path=${encodeURIComponent(path)}`,
+  )
+}
+
+export function getKnowledgeDocumentContent(id: string, documentId: string) {
+  return request<KnowledgeDocumentContent>(
+    `/api/knowledge-bases/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/content`,
+  )
 }

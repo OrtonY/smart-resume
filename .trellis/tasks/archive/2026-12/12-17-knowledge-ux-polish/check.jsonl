@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Verify component/modal conventions are respected"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify lint/typecheck and code quality"}
+{"file": ".trellis/spec/backend/knowledge-base-rag.md", "reason": "Verify knowledge base contracts and permissions"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify backend tests and code quality"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify error handling and i18n keys"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Verify cross-layer contract consistency"}

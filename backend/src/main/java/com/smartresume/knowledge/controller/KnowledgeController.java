@@ -4,11 +4,14 @@ import com.smartresume.common.api.ApiResponse;
 import com.smartresume.common.security.CurrentUserContext;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeBaseCreateRequest;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeBaseResponse;
+import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeDocumentContentResponse;
+import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeFileContentResponse;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeJobResponse;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSearchRequest;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSearchResponse;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeUploadResponse;
 import com.smartresume.knowledge.service.KnowledgeBaseService;
+import com.smartresume.knowledge.service.KnowledgeContentService;
 import com.smartresume.knowledge.service.KnowledgeJobService;
 import com.smartresume.knowledge.service.KnowledgeRetrievalService;
 import com.smartresume.knowledge.service.KnowledgeUploadService;
@@ -33,17 +36,20 @@ public class KnowledgeController {
     private final KnowledgeUploadService knowledgeUploadService;
     private final KnowledgeJobService knowledgeJobService;
     private final KnowledgeRetrievalService knowledgeRetrievalService;
+    private final KnowledgeContentService knowledgeContentService;
 
     public KnowledgeController(
         KnowledgeBaseService knowledgeBaseService,
         KnowledgeUploadService knowledgeUploadService,
         KnowledgeJobService knowledgeJobService,
-        KnowledgeRetrievalService knowledgeRetrievalService
+        KnowledgeRetrievalService knowledgeRetrievalService,
+        KnowledgeContentService knowledgeContentService
     ) {
         this.knowledgeBaseService = knowledgeBaseService;
         this.knowledgeUploadService = knowledgeUploadService;
         this.knowledgeJobService = knowledgeJobService;
         this.knowledgeRetrievalService = knowledgeRetrievalService;
+        this.knowledgeContentService = knowledgeContentService;
     }
 
     @GetMapping
@@ -86,6 +92,22 @@ public class KnowledgeController {
     @PostMapping("/{id}/reindex")
     public ApiResponse<KnowledgeUploadResponse> reindex(@PathVariable String id) {
         return ApiResponse.success(knowledgeUploadService.reindex(id), "Reindex started");
+    }
+
+    @GetMapping("/{id}/files/content")
+    public ApiResponse<KnowledgeFileContentResponse> fileContent(
+        @PathVariable String id,
+        @RequestParam("path") String path
+    ) {
+        return ApiResponse.success(knowledgeContentService.readRepositoryFile(id, path));
+    }
+
+    @GetMapping("/{id}/documents/{documentId}/content")
+    public ApiResponse<KnowledgeDocumentContentResponse> documentContent(
+        @PathVariable String id,
+        @PathVariable String documentId
+    ) {
+        return ApiResponse.success(knowledgeContentService.readDocumentContent(id, documentId));
     }
 
     @GetMapping("/{id}/jobs/{jobId}")
