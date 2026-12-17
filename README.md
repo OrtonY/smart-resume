@@ -240,6 +240,16 @@ Access the application at `http://localhost` by default, or at the `APP_DOMAIN`/
 
 **ARM64 hosts (Apple Silicon / ARM servers):** set `DOCKER_IMAGE_ARCH=arm64` in `.env` so the backend image is built with ARM64-compatible base images. The default value `x86` keeps the original x86_64 images, so x86_64 hosts need no change.
 
+### RAG knowledge base: built-in / external MinerU and external PostgreSQL
+
+- Default `docker compose up -d` also starts the built-in `mineru` service (MinerU 3.4.5 CPU pipeline, internal-only `http://mineru:8000`, no host port). The first image build and first PDF parse are slow; failures fall back to PDFBox and are marked degraded. GPU mode only requires changing `MINERU_DEVICE_MODE` in `.env` to `cuda` (requires an NVIDIA GPU and Docker GPU runtime); Compose automatically starts the built-in `mineru-gpu` service and skips the CPU one.
+- External MinerU: just set `SMART_RESUME_MINERU_BASE_URL=http://<host>:8000` in the root `.env`; `docker compose up -d` automatically skips the built-in `mineru` service (no extra override file needed).
+- External PostgreSQL (requires `vector` + `pg_trgm`): just set `SMART_RESUME_DB_URL` (plus `SMART_RESUME_DB_USERNAME`, `SMART_RESUME_DB_PASSWORD`) in `.env`; `docker compose` automatically disables the built-in `database` service and the backend uses that connection string. A startup preflight reports missing extensions or permissions clearly. In external DB mode `update.sh` skips DB container/volume checks and uses the connection string for `pg_dump` / `--restore-db`.
+- Leaving those variables unset keeps the built-in database and MinerU sidecar; external DB and external MinerU can be configured independently.
+- The `COMPOSE_PROFILES=...` line in `.env.example` derives the active built-in service profiles (db-internal / cpu / cuda) from those three variables; keep it in `.env`. When upgrading an older `.env`, add the `MINERU_DEVICE_MODE` and `COMPOSE_PROFILES` lines from `.env.example`.
+
+See the [Docker Deployment Guide](docker/README.md) for commands and environment variables.
+
 ### Online Updates
 
 Prebuilt multi-architecture images are published to GitHub Container Registry (GHCR) by `.github/workflows/release-images.yml` when a `v*` tag is pushed (`ghcr.io/ortony/smart-resume-backend:<tag>` and `ghcr.io/ortony/smart-resume-frontend:<tag>`). The same workflow automatically creates the GitHub Release with generated release notes once the images and manifest are published. The Compose file references `${IMAGE_REGISTRY:-ghcr.io}` and `${APP_VERSION:-v1.3.5}` while keeping `build:` for local and first-time builds.
