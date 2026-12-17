@@ -32,7 +32,7 @@ RUN apt-get update \
 # The default PyPI torch wheel includes CUDA support, so the same image works in CPU mode and
 # (with the GPU compose override) on an NVIDIA GPU.
 RUN pip install --upgrade pip \
-    && pip install "mineru[core]==${MINERU_VERSION}"
+    && pip install "mineru[core]==${MINERU_VERSION}" six
 
 RUN mkdir -p /tmp/mineru-output
 
