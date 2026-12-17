@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/spring-boot-4-spring-ai-2.md", "reason": "Spring Boot 4.2 / Spring AI 2.1 / Jackson 3 conventions"}
+{"file": ".trellis/spec/backend/ai-chat-service.md", "reason": "Shared AI invocation and conversation id contracts"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Flyway / MyBatis conventions"}
+{"file": ".trellis/spec/backend/auth-multi-user.md", "reason": "Per-user isolation rules"}
+{"file": ".trellis/tasks/12-16-rag-research/research/smart-resume-rag-design.md", "reason": "Confirmed RAG design"}
