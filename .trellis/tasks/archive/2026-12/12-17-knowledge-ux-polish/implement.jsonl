@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend stack conventions and guideline index"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Modal, SSE and shared component conventions"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Frontend code standards and forbidden patterns"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "TypeScript type patterns for new API types and props"}
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend stack conventions and guideline index"}
+{"file": ".trellis/spec/backend/knowledge-base-rag.md", "reason": "Knowledge base API contracts, permissions, error codes and ingestion behavior"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "AppException error key conventions for new endpoints"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Backend coding and testing standards"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Frontend/backend contract consistency across the file viewing endpoints"}
