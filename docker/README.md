@@ -2,6 +2,7 @@
 
 本项目使用 Docker Compose 实现一键部署，包含以下服务：
 - **PostgreSQL 17.6** - 数据库
+- **MinerU 3.4.5（默认 CPU sidecar）** - PDF 文档解析（可选外部服务或 GPU）
 - **Spring Boot 3 + JDK 21** - 后端服务
 - **React + Node 20** - 前端应用
 - **Nginx** - 反向代理（解决跨域，统一访问入口）
@@ -13,6 +14,7 @@
            ├─ / → Frontend (React 静态文件)
            └─ /api → Backend (Spring Boot)
                       └─ Database (PostgreSQL)
+                      └─ MinerU (PDF → Markdown, 可选)
 ```
 
 **数据库初始化流程：**
@@ -26,7 +28,7 @@
 
 确保已安装：
 - Docker >= 20.10
-- Docker Compose >= 2.0
+- Docker Compose >= 2.30 (optional `required: false` dependencies and `gpus` override)
 
 ### 2. 配置环境变量
 
@@ -243,6 +245,8 @@ JAVA_OPTS=-Xms1g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200
 
 数据通过 Docker 卷进行持久化：
 - `postgres_data` - 数据库数据
+- `knowledge_data` - 知识库工作区（上传文档、解压后的代码仓库；默认挂载 `/app/data/knowledge`）
+- `mineru_models` - MinerU 模型缓存（首次解析 PDF 时下载，后续复用）
 - `backend_logs` - 后端日志
 - `maven_cache` - Maven 依赖缓存
 - `nginx_logs` - Nginx 日志
@@ -252,6 +256,59 @@ JAVA_OPTS=-Xms1g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200
 docker volume ls
 docker volume inspect smart-resume_postgres_data
 ```
+
+### RAG 知识库：内置 / 外部 MinerU 与外部 PostgreSQL
+
+默认的 `docker compose up -d` 会启动内置基础设施，不需要外部服务：
+
+- `database`：`pgvector/pgvector:pg17`。Flyway V31 自动启用 `vector` 与 `pg_trgm`；后端在迁移前会做扩展/权限预检，缺少扩展或当前用户无权创建时直接给出明确错误。
+- `mineru`：内置 MinerU 3.4.5 CPU sidecar（`docker/mineru/Dockerfile`），只在 Compose 内网提供 `http://mineru:8000`，不发布到宿主机端口。后端默认 `SMART_RESUME_MINERU_BASE_URL=http://mineru:8000` 且请求携带 `backend=pipeline`。首次构建会安装 MinerU/PyTorch（镜像较大），首次解析 PDF 会下载模型（缓存在 `mineru_models` 卷）；MinerU 超时或失败时自动回退 PDFBox，文档标记为 `PARTIAL` 并展示原因。
+- 内置 MinerU 默认限制：1 并发、处理窗口 16、内存 `6g`；可用 `.env` 的 `MINERU_MEMORY_LIMIT`、`MINERU_API_MAX_CONCURRENT_REQUESTS`、`MINERU_PROCESSING_WINDOW_SIZE`、`MINERU_MODEL_SOURCE`、`MINERU_VERSION` 调整。
+
+**MinerU GPU 模式（可选）**
+
+需要 NVIDIA GPU 与可用的 Docker GPU 运行时。只需在根目录 `.env` 中把设备模式改为 `cuda`，然后正常执行 `docker compose up -d`：
+
+```env
+MINERU_DEVICE_MODE=cuda
+```
+
+Compose 的 `COMPOSE_PROFILES` 行会根据该值启用内置 `mineru-gpu` 服务（`gpus: all`、`MINERU_DEVICE_MODE=cuda`）并跳过 CPU 服务；切回 CPU 只需改回 `MINERU_DEVICE_MODE=cpu`。不需要额外的 compose 文件或命令行参数。
+
+**外部 MinerU（可选）**
+
+外部服务需兼容 MinerU 3.x 的 `POST /file_parse`（`multipart` 字段 `files`，返回 JSON `results.<file>.md_content`）：
+
+```env
+SMART_RESUME_MINERU_BASE_URL=http://192.168.1.20:8000
+```
+
+在根目录 `.env` 写入这一项后直接执行 `docker compose up -d`：Compose 会自动停用内置 `mineru` 服务（不构建、不启动），后端使用该地址调用外部服务。未填写时后端默认使用内置 `http://mineru:8000`。不需要额外的 override 文件或 `COMPOSE_FILE`。
+
+**外部 PostgreSQL（可选，需要 vector + pg_trgm）**
+
+```env
+SMART_RESUME_DB_URL=jdbc:postgresql://192.168.1.10:5432/smart_resume
+SMART_RESUME_DB_USERNAME=postgres
+SMART_RESUME_DB_PASSWORD=change-me
+```
+
+在根目录 `.env` 填写 `SMART_RESUME_DB_URL`（以及可选的 `SMART_RESUME_DB_USERNAME` / `SMART_RESUME_DB_PASSWORD`）后，`docker compose up -d` 会自动停用内置 `database` 服务并把这三项传给后端；不填写时自动使用内置数据库（连接串仍由 `DB_NAME` / `DB_USER` / `DB_PASSWORD` 构造）。外部数据库需已提供 `pgvector` 与 `pg_trgm`，或后端数据库用户具备创建扩展所需权限（超级用户/管理员预装均可）。`update.sh` 会检查实际生效的 Compose 服务并识别外部数据库模式：跳过 database 容器 ID / 数据卷校验，备份与 `--restore-db` 改为通过连接串使用 `pgvector/pgvector:pg17` 镜像里的 `pg_dump` / `psql`（可用 `SMART_RESUME_PG_TOOL_IMAGE` 指定等价工具镜像）；无需本地安装 PostgreSQL 客户端。
+
+同时使用外部数据库与外部 MinerU：
+
+```env
+SMART_RESUME_DB_URL=jdbc:postgresql://192.168.1.10:5432/smart_resume
+SMART_RESUME_DB_USERNAME=postgres
+SMART_RESUME_DB_PASSWORD=change-me
+SMART_RESUME_MINERU_BASE_URL=http://192.168.1.20:8000
+```
+
+两者都填写时，`docker compose up -d` 只会启动 backend / frontend / nginx，不再构建或启动内置 database 与 mineru。只配置其中一个时，另一个仍使用内置服务。GPU/CPU 同样只由 `.env` 控制：`MINERU_DEVICE_MODE=cuda` 会自动启用 `mineru-gpu` profile 并跳过 CPU 服务，`cpu` 则相反。
+
+> **`.env` 中需要保留 `COMPOSE_PROFILES` 这一行**（`.env.example` 已包含）：
+> `COMPOSE_PROFILES=${SMART_RESUME_DB_URL:+disabled-db}${SMART_RESUME_DB_URL:-db-internal},${SMART_RESUME_MINERU_BASE_URL:+disabled-mineru}${SMART_RESUME_MINERU_BASE_URL:-${MINERU_DEVICE_MODE:-cpu}}`
+> 它根据外部 URL 与 `MINERU_DEVICE_MODE` 计算生效的内置服务 profile，因此无需 override 文件。从旧版本升级时，把 `MINERU_DEVICE_MODE` 与 `COMPOSE_PROFILES` 两行补到现有 `.env` 即可；其余环境变量见项目根目录 `.env.example`。
 
 ## 在线更新
 
