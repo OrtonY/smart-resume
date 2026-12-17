@@ -1048,3 +1048,38 @@ Committed the complete RAG knowledge base MVP (backend, frontend, deployment con
 ### Next Steps
 
 - None - task complete
+
+
+## Session 93: 知识库与 AI 配置体验优化
+
+**Date**: 2026-12-17
+**Task**: 知识库与 AI 配置体验优化
+**Branch**: `feature/knowledge-base-ux-polish`
+
+### Summary
+
+完成 6 项体验优化：AI 模型列表 Popover、检索测试弹窗内滚动、重建索引清空旧 errorMessage、上传弹窗固定 footer 与内联错误、详情文件查看（CODE 左目录右代码/DOCUMENT 提取文本）、多知识库紧凑卡片网格；同时修复 MinerU 镜像缺少 six 依赖。新增知识内容只读接口与单测，前后端检查全部通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `86735f8` | (see git log) |
+| `b180444` | (see git log) |
+| `f0605a0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
