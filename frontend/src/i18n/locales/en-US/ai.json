@@ -13,9 +13,7 @@
     "baseUrlLabel": "Endpoint URL",
     "apiKeyLabel": "API key",
     "apiKeyRequired": "API key is required for first-time setup",
-    "apiKeyKeepHint": "Leave blank to keep the existing key.",
     "apiKeyNotRequired": "This vendor does not require an API key.",
-    "apiKeyKeepPlaceholder": "Leave blank to keep existing key",
     "apiKeyPlaceholderDefault": "sk-...",
     "modelLabel": "Model name",
     "modelRequired": "Please enter a model name",
@@ -25,7 +23,30 @@
     "fetchModelsFailed": "Failed to fetch model list",
     "loadFailed": "Failed to load AI configuration",
     "saveSuccess": "AI configuration saved",
-    "saveFailed": "Failed to save AI configuration"
+    "saveFailed": "Failed to save AI configuration",
+    "tabs": {
+      "chat": "Chat",
+      "embedding": "Embedding"
+    },
+    "embedding": {
+      "vendorLabel": "Embedding vendor",
+      "vendorRequired": "Please select an Embedding vendor",
+      "baseUrlLabel": "Embedding endpoint URL",
+      "baseUrlPlaceholderOllama": "http://localhost:11434",
+      "baseUrlPlaceholderOpenAI": "https://api.openai.com",
+      "baseUrlHint": "Leave blank to use the vendor default.",
+      "apiKeyLabel": "Embedding API key",
+      "apiKeyRequired": "An API key is required the first time you configure OpenAI Embedding",
+      "apiKeyPlaceholderOllama": "Ollama needs no key; leave blank",
+      "modelLabel": "Embedding model name",
+      "modelPlaceholder": "e.g. qwen3-embedding:0.6b",
+      "modelHint": "Leave blank and save to disable Embedding; knowledge bases then fall back to keyword-only retrieval.",
+      "dimensionsLabel": "Vector dimensions (optional)",
+      "dimensionsPlaceholder": "Leave blank to let the backend detect it",
+      "dimensionsHint": "Optional integer. When omitted, the backend records the dimensions after the first successful Embedding call.",
+      "saveSuccess": "Embedding configuration saved",
+      "saveFailed": "Failed to save Embedding configuration"
+    }
   },
   "modelList": {
     "searchPlaceholder": "Search models...",
@@ -57,7 +78,18 @@
     "deleteHistoryFailed": "Failed to delete chat history",
     "loadConversationsFailed": "Failed to load AI chat conversations",
     "loadHistoryFailed": "Failed to load AI chat history",
-    "chatFailed": "AI chat failed"
+    "chatFailed": "AI chat failed",
+    "knowledgeLabel": "Knowledge bases",
+    "knowledgePlaceholder": "Select knowledge bases (multiple)",
+    "knowledgeEmpty": "No available knowledge bases yet (finish processing first)",
+    "knowledgeModeLabel": "Knowledge mode",
+    "knowledgeModeAuto": "Auto",
+    "knowledgeModeForce": "Use this turn",
+    "knowledgeModeOff": "Skip this turn",
+    "knowledgeLoadFailed": "Failed to load knowledge bases; they will not be used right now.",
+    "knowledgeRetry": "Retry",
+    "sourcesTitle": "Sources ({{count}})",
+    "sourcesEmpty": "No supporting material was found in the knowledge bases"
   },
   "suggestion": {
     "groupTitle": "AI Suggestions ({{count}})",

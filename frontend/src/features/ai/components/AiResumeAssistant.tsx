@@ -1,5 +1,5 @@
 import { CloudDownloadOutlined, DeleteOutlined, HistoryOutlined, MessageOutlined, PlusOutlined, QuestionCircleOutlined, RobotOutlined, SettingOutlined } from '@ant-design/icons'
-import { App, Button, Card, Empty, Form, Input, List, Popconfirm, Select, Segmented, Space, Spin, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Card, Collapse, Empty, Form, Input, InputNumber, List, Popconfirm, Select, Segmented, Space, Spin, Tag, Tooltip, Typography } from 'antd'
 import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
@@ -12,20 +12,28 @@ import {
   listAiChatMessages,
   listAiModels,
   saveAiConfiguration,
+  saveEmbeddingConfiguration,
   streamAiChat,
   updateAiChatSuggestionStatus,
 } from '../api/aiApi'
+import { listKnowledgeBases } from '../../knowledge/api/knowledgeApi'
+import type { KnowledgeBase } from '../../knowledge/types'
 import { MarkdownMessage } from '../../../lib/markdown/MarkdownMessage'
 import { MarkdownComposer } from '../../../lib/markdown/MarkdownComposer'
 import { useIsMobile } from '../../../lib/hooks/useIsMobile'
 import type {
   AiChatConversation,
   AiChatMessage,
+  AiChatSource,
+  AiChatSourcesPayload,
   AiChatStyle,
+  AiConfiguration,
   AiConfigurationRequest,
+  AiKnowledgeMode,
   AiResumeSuggestion,
   AiResumeSuggestionStatus,
   AiResumeSuggestionPlan,
+  EmbeddingConfigurationRequest,
   VendorMetadata,
 } from '../types'
 import type { ResumeDetail } from '../../resume/types'
@@ -34,7 +42,17 @@ const { Text } = Typography
 
 type SuggestionStatus = AiResumeSuggestionStatus
 
-type AiChatUiMessage = AiChatMessage & { id: string }
+type AiChatUiMessage = AiChatMessage & { id: string; sources?: AiChatSourcesPayload | null }
+
+type AiConfigTab = 'chat' | 'embedding'
+
+interface EmbeddingFormValues {
+  vendor: string
+  baseUrl?: string
+  apiKey?: string
+  modelName?: string
+  dimensions?: number | null
+}
 
 const SECTION_LABEL_KEYS: Record<string, string> = {
   personalInfo: 'section.personalInfo',
@@ -61,6 +79,42 @@ function parseSuggestionPlan(raw: string) {
   } catch (error) {
     console.warn('Failed to parse AI suggestion plan', error)
     return []
+  }
+}
+
+function parseKnowledgeSources(raw: string): AiChatSourcesPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null
+    }
+    const record = parsed as { used?: unknown; sources?: unknown }
+    if (typeof record.used !== 'boolean' || !Array.isArray(record.sources)) {
+      return null
+    }
+    const sources: AiChatSource[] = []
+    record.sources.forEach((item, index) => {
+      if (typeof item !== 'object' || item === null) {
+        return
+      }
+      const source = item as Partial<Record<keyof AiChatSource, unknown>>
+      if (typeof source.title !== 'string') {
+        return
+      }
+      sources.push({
+        index: typeof source.index === 'number' ? source.index : index + 1,
+        kbId: typeof source.kbId === 'string' ? source.kbId : '',
+        kbName: typeof source.kbName === 'string' ? source.kbName : '',
+        sourceType: source.sourceType === 'CODE' ? 'CODE' : 'DOCUMENT',
+        title: source.title,
+        location: typeof source.location === 'string' ? source.location : '',
+        content: typeof source.content === 'string' ? source.content : '',
+      })
+    })
+    return { used: record.used, sources }
+  } catch (error) {
+    console.warn('Failed to parse AI knowledge sources event', error)
+    return null
   }
 }
 
@@ -140,6 +194,12 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
   const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null)
   const [streaming, setStreaming] = useState(false)
   const [activeTab, setActiveTab] = useState<'chat' | 'history'>('chat')
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
+  const [loadingKnowledgeBases, setLoadingKnowledgeBases] = useState(false)
+  const [knowledgeLoadFailed, setKnowledgeLoadFailed] = useState(false)
+  const [knowledgeReloadTick, setKnowledgeReloadTick] = useState(0)
+  const [selectedKnowledgeBaseIds, setSelectedKnowledgeBaseIds] = useState<string[]>([])
+  const [knowledgeMode, setKnowledgeMode] = useState<AiKnowledgeMode>('AUTO')
   const [position, setPosition] = useState({ x: window.innerWidth - 96, y: window.innerHeight - 112 })
   const dragState = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement | null>(null)
@@ -217,6 +277,48 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
       cancelled = true
     }
   }, [draft.id, message, open, t])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+
+    let cancelled = false
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          setLoadingKnowledgeBases(true)
+        }
+        return listKnowledgeBases()
+      })
+      .then((items) => {
+        if (cancelled) {
+          return
+        }
+        const available = items.filter((item) => item.status === 'READY' || item.status === 'PARTIAL')
+        setKnowledgeBases(available)
+        setKnowledgeLoadFailed(false)
+        setSelectedKnowledgeBaseIds((current) => current.filter((id) => available.some((item) => item.id === id)))
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return
+        }
+        console.warn('Failed to load knowledge bases for AI chat', error)
+        setKnowledgeBases([])
+        setSelectedKnowledgeBaseIds([])
+        setKnowledgeLoadFailed(true)
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingKnowledgeBases(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [knowledgeReloadTick, open])
 
   useEffect(() => {
     if (!open || !selectedConversationId || streaming) {
@@ -429,6 +531,10 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
     const userMessage: AiChatUiMessage = { id: createClientMessageId(), role: 'user', content: trimmed }
     const assistantId = createClientMessageId()
     const assistantMessage: AiChatUiMessage = { id: assistantId, role: 'assistant', content: '' }
+    const activeKnowledgeBaseIds = selectedKnowledgeBaseIds.filter((id) => knowledgeBases.some((item) => item.id === id))
+    const knowledgeRequest = activeKnowledgeBaseIds.length > 0
+      ? { knowledgeBaseIds: activeKnowledgeBaseIds, knowledgeMode }
+      : {}
 
     setMessages([...messages, userMessage, assistantMessage])
     setInput('')
@@ -464,6 +570,7 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
         conversationId: selectedConversationId ?? undefined,
         resumeId: draft.id,
         style: selectedConversationId ? undefined : pendingStyle,
+        ...knowledgeRequest,
       }, (event) => {
         receivedAnyEvent = true
         if (event.type === 'error') {
@@ -482,6 +589,16 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
             return
           }
           applyAssistantRound(undefined, list)
+          return
+        }
+        if (event.type === 'sources') {
+          const sourcesPayload = parseKnowledgeSources(event.content)
+          if (!sourcesPayload) {
+            return
+          }
+          setMessages((current) => current.map((item) => (
+            item.id === assistantId ? { ...item, sources: sourcesPayload } : item
+          )))
           return
         }
         if (event.type === 'message') {
@@ -503,6 +620,7 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
             conversationId: selectedConversationId ?? undefined,
             resumeId: draft.id,
             style: selectedConversationId ? undefined : pendingStyle,
+            ...knowledgeRequest,
           })
           const suggestions = parseSuggestionPlan(response.suggestionJson)
           activeConversationId = response.conversationId || activeConversationId
@@ -786,12 +904,52 @@ export function AiResumeAssistant({ draft, onApplyPatch }: AiResumeAssistantProp
                           onSkipAll={handleSkipAllSuggestions}
                         />
                       ) : null}
+                      {item.role === 'assistant' && item.sources ? (
+                        <KnowledgeSources sources={item.sources} />
+                      ) : null}
                     </div>
                     )
                   })}
                 </div>
               </Spin>
               <div className="ai-chat-composer">
+                <div className="ai-chat-knowledge-controls">
+                  <Text type="secondary" className="ai-chat-knowledge-controls__label">{t('assistant.knowledgeLabel')}</Text>
+                  <Select
+                    className="ai-chat-knowledge-select"
+                    mode="multiple"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    maxTagCount="responsive"
+                    value={selectedKnowledgeBaseIds}
+                    onChange={(value: string[]) => setSelectedKnowledgeBaseIds(value)}
+                    options={knowledgeBases.map((item) => ({ value: item.id, label: item.name }))}
+                    placeholder={t('assistant.knowledgePlaceholder')}
+                    notFoundContent={loadingKnowledgeBases ? <Spin size="small" /> : t('assistant.knowledgeEmpty')}
+                    loading={loadingKnowledgeBases}
+                    disabled={streaming}
+                  />
+                  <Segmented
+                    className="ai-chat-knowledge-mode"
+                    value={knowledgeMode}
+                    onChange={(value) => setKnowledgeMode(value as AiKnowledgeMode)}
+                    options={[
+                      { label: t('assistant.knowledgeModeAuto'), value: 'AUTO' },
+                      { label: t('assistant.knowledgeModeForce'), value: 'FORCE' },
+                      { label: t('assistant.knowledgeModeOff'), value: 'OFF' },
+                    ]}
+                    disabled={streaming}
+                  />
+                  {knowledgeLoadFailed ? (
+                    <div className="ai-chat-knowledge-controls__error">
+                      <Text type="warning">{t('assistant.knowledgeLoadFailed')}</Text>{' '}
+                      <Button size="small" type="link" onClick={() => setKnowledgeReloadTick((tick) => tick + 1)}>
+                        {t('assistant.knowledgeRetry')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
                 <MarkdownComposer
                   value={input}
                   onChange={setInput}
@@ -930,17 +1088,63 @@ function SuggestionCard({ suggestion, status, onApply, onSkip, onUndoSkip }: Sug
   )
 }
 
+function KnowledgeSources({ sources }: { sources: AiChatSourcesPayload }) {
+  const { t } = useTranslation('ai')
+  if (!sources.used) {
+    return null
+  }
+  if (sources.sources.length === 0) {
+    return (
+      <div className="ai-chat-sources ai-chat-sources--empty">
+        <Text type="secondary" className="ai-chat-sources__empty">{t('assistant.sourcesEmpty')}</Text>
+      </div>
+    )
+  }
+
+  const items = sources.sources.map((source, index) => ({
+    key: `${source.kbId}-${source.index}-${index}`,
+    label: (
+      <span className="ai-chat-sources__label">
+        <Tag color="blue" className="ai-chat-sources__index">{source.index}</Tag>
+        <span className="ai-chat-sources__title">{source.title}</span>
+        {source.location ? (
+          <Text type="secondary" className="ai-chat-sources__location">{source.location}</Text>
+        ) : null}
+      </span>
+    ),
+    children: (
+      <div className="ai-chat-sources__content">
+        {source.kbName ? <Text type="secondary">{source.kbName}</Text> : null}
+        <pre>{source.content}</pre>
+      </div>
+    ),
+  }))
+
+  return (
+    <div className="ai-chat-sources">
+      <Text strong className="ai-chat-sources__heading">
+        {t('assistant.sourcesTitle', { count: sources.sources.length })}
+      </Text>
+      <Collapse ghost size="small" items={items} />
+    </div>
+  )
+}
+
 function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation('ai')
   const { message } = App.useApp()
   const [form] = Form.useForm<AiConfigurationRequest>()
+  const [embeddingForm] = Form.useForm<EmbeddingFormValues>()
   const selectedVendor = Form.useWatch('vendor', form)
+  const selectedEmbeddingVendor = Form.useWatch('vendor', embeddingForm)
+  const [activeConfigTab, setActiveConfigTab] = useState<AiConfigTab>('chat')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [configured, setConfigured] = useState(false)
   const [vendorMetadataList, setVendorMetadataList] = useState<VendorMetadata[]>([])
   const [fetchingModels, setFetchingModels] = useState(false)
   const [fetchedModels, setFetchedModels] = useState<string[] | null>(null)
+  const [fetchingEmbeddingModels, setFetchingEmbeddingModels] = useState(false)
+  const [fetchedEmbeddingModels, setFetchedEmbeddingModels] = useState<string[] | null>(null)
 
   const currentVendorMeta = useMemo(
     () => vendorMetadataList.find((m) => m.vendor === selectedVendor),
@@ -963,6 +1167,29 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
     ]
   }, [vendorMetadataList])
 
+  const embeddingVendorOptions = [
+    { label: 'OpenAI', value: 'OpenAI' },
+    { label: 'Ollama', value: 'Ollama' },
+  ]
+  const embeddingVendorValue = selectedEmbeddingVendor || 'Ollama'
+  const embeddingBaseUrlPlaceholder = embeddingVendorValue === 'OpenAI'
+    ? t('configuration.embedding.baseUrlPlaceholderOpenAI')
+    : t('configuration.embedding.baseUrlPlaceholderOllama')
+  const embeddingApiKeyPlaceholder = embeddingVendorValue === 'OpenAI'
+    ? t('configuration.apiKeyPlaceholderDefault')
+    : t('configuration.embedding.apiKeyPlaceholderOllama')
+  const embeddingModelOptions = fetchedEmbeddingModels ?? []
+
+  const applyEmbeddingConfiguration = useCallback((configuration: AiConfiguration) => {
+    embeddingForm.setFieldsValue({
+      vendor: configuration.embeddingVendor || 'Ollama',
+      baseUrl: configuration.embeddingBaseUrl ?? '',
+      apiKey: configuration.embeddingApiKey ?? '',
+      modelName: configuration.embeddingModelName ?? '',
+      dimensions: configuration.embeddingDimensions ?? undefined,
+    })
+  }, [embeddingForm])
+
   useEffect(() => {
     if (!open) {
       return
@@ -973,6 +1200,9 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
       .then(() => {
         if (!cancelled) {
           setLoading(true)
+          setActiveConfigTab('chat')
+          setFetchedModels(null)
+          setFetchedEmbeddingModels(null)
         }
         return Promise.all([getAiConfiguration(), getAiVendors()])
       })
@@ -980,14 +1210,14 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
         if (cancelled) {
           return
         }
-        setConfigured(configuration.configured)
         setVendorMetadataList(vendors)
         form.setFieldsValue({
           vendor: configuration.vendor || 'OpenAI',
-          baseUrl: configuration.baseUrl,
-          apiKey: '',
-          modelName: configuration.modelName,
+          baseUrl: configuration.baseUrl ?? '',
+          apiKey: configuration.apiKey ?? '',
+          modelName: configuration.modelName ?? '',
         })
+        applyEmbeddingConfiguration(configuration)
       })
       .catch((error) => {
         void message.error(error instanceof Error ? error.message : t('configuration.loadFailed'))
@@ -1001,7 +1231,7 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
     return () => {
       cancelled = true
     }
-  }, [form, message, open, t])
+  }, [applyEmbeddingConfiguration, form, message, open, t])
 
   async function handleFetchModels() {
     const values = form.getFieldsValue()
@@ -1023,6 +1253,26 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   }
 
+  async function handleFetchEmbeddingModels() {
+    const values = embeddingForm.getFieldsValue()
+    setFetchingEmbeddingModels(true)
+    try {
+      const response = await listAiModels({
+        vendor: values.vendor,
+        baseUrl: values.baseUrl || undefined,
+        apiKey: values.apiKey || undefined,
+      })
+      setFetchedEmbeddingModels(response.models)
+      if (response.models.length === 0) {
+        void message.info(t('configuration.modelsEmpty'))
+      }
+    } catch (error) {
+      void message.error(error instanceof Error ? error.message : t('configuration.fetchModelsFailed'))
+    } finally {
+      setFetchingEmbeddingModels(false)
+    }
+  }
+
   async function handleSave() {
     const values = await form.validateFields()
     setSaving(true)
@@ -1037,54 +1287,167 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   }
 
+  async function handleSaveEmbedding() {
+    let values: EmbeddingFormValues
+    try {
+      values = await embeddingForm.validateFields()
+    } catch {
+      return
+    }
+    setSaving(true)
+    try {
+      const payload: EmbeddingConfigurationRequest = {
+        vendor: values.vendor,
+        baseUrl: values.baseUrl?.trim() ?? '',
+        apiKey: values.apiKey ?? '',
+        modelName: values.modelName?.trim() ?? '',
+        dimensions: typeof values.dimensions === 'number' ? values.dimensions : undefined,
+      }
+      const response = await saveEmbeddingConfiguration(payload)
+      applyEmbeddingConfiguration(response)
+      void message.success(t('configuration.embedding.saveSuccess'))
+      onClose()
+    } catch (error) {
+      void message.error(error instanceof Error ? error.message : t('configuration.embedding.saveFailed'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function handleModalOk() {
+    if (activeConfigTab === 'embedding') {
+      void handleSaveEmbedding()
+      return
+    }
+    void handleSave()
+  }
+
   return (
     <ResponsiveModal
       open={open}
       title={t('configuration.modalTitle')}
       onCancel={onClose}
-      onOk={() => void handleSave()}
+      onOk={handleModalOk}
       okText={t('configuration.saveOk')}
       cancelText={t('configuration.cancel')}
       confirmLoading={saving}
       destroyOnHidden
     >
       <Spin spinning={loading}>
-        <Form form={form} layout="vertical" initialValues={{ vendor: 'OpenAI' }}>
-          <Form.Item name="vendor" label={t('configuration.vendorLabel')} rules={[{ required: true, message: t('configuration.vendorRequired') }]}>
-            <Select options={vendorOptions} onChange={() => setFetchedModels(null)} />
-          </Form.Item>
-          <Form.Item name="baseUrl" label={t('configuration.baseUrlLabel')}>
-            <Input placeholder={currentVendorMeta?.baseUrlPlaceholder ?? 'https://api.openai.com'} />
-          </Form.Item>
-          <Form.Item
-            name="apiKey"
-            label={t('configuration.apiKeyLabel')}
-            rules={configured || currentVendorMeta?.apiKeyRequired === false ? [] : [{ required: true, message: t('configuration.apiKeyRequired') }]}
-            extra={configured ? t('configuration.apiKeyKeepHint') : (currentVendorMeta?.apiKeyRequired === false ? t('configuration.apiKeyNotRequired') : undefined)}
-          >
-            <Input.Password
-              autoComplete="off"
-              placeholder={currentVendorMeta?.apiKeyPlaceholder ?? (configured ? t('configuration.apiKeyKeepPlaceholder') : t('configuration.apiKeyPlaceholderDefault'))}
-            />
-          </Form.Item>
-          <Form.Item label={t('configuration.modelLabel')} required>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Form.Item name="modelName" noStyle rules={[{ required: true, message: t('configuration.modelRequired') }]}>
-                <Input placeholder={currentVendorMeta?.modelNamePlaceholder ?? t('configuration.modelPlaceholderDefault')} />
-              </Form.Item>
-              <Button
-                icon={<CloudDownloadOutlined />}
-                loading={fetchingModels}
-                onClick={() => void handleFetchModels()}
-              >
-                {t('configuration.fetchModels')}
-              </Button>
-            </div>
-            {modelOptions.length > 0 && (
-              <ModelList models={modelOptions} onSelect={(model) => form.setFieldValue('modelName', model)} />
-            )}
-          </Form.Item>
-        </Form>
+        <Segmented
+          block
+          className="ai-config-tabs"
+          value={activeConfigTab}
+          onChange={(value) => setActiveConfigTab(value as AiConfigTab)}
+          options={[
+            { label: t('configuration.tabs.chat'), value: 'chat' },
+            { label: t('configuration.tabs.embedding'), value: 'embedding' },
+          ]}
+        />
+
+        <div hidden={activeConfigTab !== 'chat'}>
+          <Form form={form} layout="vertical" initialValues={{ vendor: 'OpenAI' }}>
+            <Form.Item name="vendor" label={t('configuration.vendorLabel')} rules={[{ required: true, message: t('configuration.vendorRequired') }]}>
+              <Select options={vendorOptions} onChange={() => setFetchedModels(null)} />
+            </Form.Item>
+            <Form.Item name="baseUrl" label={t('configuration.baseUrlLabel')}>
+              <Input placeholder={currentVendorMeta?.baseUrlPlaceholder ?? 'https://api.openai.com'} />
+            </Form.Item>
+            <Form.Item
+              name="apiKey"
+              label={t('configuration.apiKeyLabel')}
+              rules={currentVendorMeta?.apiKeyRequired === false ? [] : [{ required: true, message: t('configuration.apiKeyRequired') }]}
+              extra={currentVendorMeta?.apiKeyRequired === false ? t('configuration.apiKeyNotRequired') : undefined}
+            >
+              <Input
+                autoComplete="off"
+                placeholder={currentVendorMeta?.apiKeyPlaceholder ?? t('configuration.apiKeyPlaceholderDefault')}
+              />
+            </Form.Item>
+            <Form.Item label={t('configuration.modelLabel')} required>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Form.Item name="modelName" noStyle rules={[{ required: true, message: t('configuration.modelRequired') }]}>
+                  <Input placeholder={currentVendorMeta?.modelNamePlaceholder ?? t('configuration.modelPlaceholderDefault')} />
+                </Form.Item>
+                <Button
+                  icon={<CloudDownloadOutlined />}
+                  loading={fetchingModels}
+                  onClick={() => void handleFetchModels()}
+                >
+                  {t('configuration.fetchModels')}
+                </Button>
+              </div>
+              {modelOptions.length > 0 && (
+                <ModelList models={modelOptions} onSelect={(model) => form.setFieldValue('modelName', model)} />
+              )}
+            </Form.Item>
+          </Form>
+        </div>
+        <div hidden={activeConfigTab !== 'embedding'}>
+          <Form form={embeddingForm} layout="vertical" initialValues={{ vendor: 'Ollama' }}>
+            <Form.Item
+              name="vendor"
+              label={t('configuration.embedding.vendorLabel')}
+              rules={[{ required: true, message: t('configuration.embedding.vendorRequired') }]}
+            >
+              <Select options={embeddingVendorOptions} onChange={() => setFetchedEmbeddingModels(null)} />
+            </Form.Item>
+            <Form.Item
+              name="baseUrl"
+              label={t('configuration.embedding.baseUrlLabel')}
+              extra={t('configuration.embedding.baseUrlHint')}
+            >
+              <Input placeholder={embeddingBaseUrlPlaceholder} />
+            </Form.Item>
+            <Form.Item
+              name="apiKey"
+              label={t('configuration.embedding.apiKeyLabel')}
+              rules={embeddingVendorValue === 'OpenAI'
+                ? [{ required: true, message: t('configuration.embedding.apiKeyRequired') }]
+                : []}
+            >
+              <Input
+                autoComplete="off"
+                placeholder={embeddingApiKeyPlaceholder}
+              />
+            </Form.Item>
+            <Form.Item
+              label={t('configuration.embedding.modelLabel')}
+              extra={t('configuration.embedding.modelHint')}
+            >
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Form.Item name="modelName" noStyle>
+                  <Input allowClear placeholder={t('configuration.embedding.modelPlaceholder')} />
+                </Form.Item>
+                <Button
+                  icon={<CloudDownloadOutlined />}
+                  loading={fetchingEmbeddingModels}
+                  onClick={() => void handleFetchEmbeddingModels()}
+                >
+                  {t('configuration.fetchModels')}
+                </Button>
+              </div>
+              {embeddingModelOptions.length > 0 && (
+                <ModelList
+                  models={embeddingModelOptions}
+                  onSelect={(model) => embeddingForm.setFieldValue('modelName', model)}
+                />
+              )}
+            </Form.Item>
+            <Form.Item
+              name="dimensions"
+              label={t('configuration.embedding.dimensionsLabel')}
+              extra={t('configuration.embedding.dimensionsHint')}
+            >
+              <InputNumber
+                min={1}
+                precision={0}
+                style={{ width: '100%' }}
+                placeholder={t('configuration.embedding.dimensionsPlaceholder')}
+              />
+            </Form.Item>
+          </Form>
+        </div>
       </Spin>
     </ResponsiveModal>
   )
