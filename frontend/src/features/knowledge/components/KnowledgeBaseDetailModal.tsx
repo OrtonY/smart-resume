@@ -1,8 +1,10 @@
-import { Alert, Descriptions, Progress, Space, Spin, Tag, Typography, type DescriptionsProps } from 'antd'
+import { EyeOutlined } from '@ant-design/icons'
+import { Alert, Button, Descriptions, Progress, Space, Spin, Tag, Typography, type DescriptionsProps } from 'antd'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
 import { KNOWLEDGE_DETAIL_MODAL_WIDTH } from '../constants'
-import type { KnowledgeBase } from '../types'
+import type { KnowledgeBase, KnowledgeDocument } from '../types'
 import {
   KNOWLEDGE_DOCUMENT_STATUS_COLORS,
   KNOWLEDGE_INDEX_MODE_COLORS,
@@ -12,6 +14,8 @@ import {
   formatDateTime,
   getIndexModeHintKey,
 } from '../utils'
+import { KnowledgeDocumentPreviewModal } from './KnowledgeDocumentPreviewModal'
+import { KnowledgeFileBrowserModal } from './KnowledgeFileBrowserModal'
 import { KnowledgeStatsGrid } from './KnowledgeBaseCard'
 
 const { Text, Title } = Typography
@@ -25,6 +29,8 @@ interface KnowledgeBaseDetailModalProps {
 
 export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: KnowledgeBaseDetailModalProps) {
   const { t } = useTranslation('knowledge')
+  const [fileBrowserState, setFileBrowserState] = useState<{ path: string | null } | null>(null)
+  const [previewDocument, setPreviewDocument] = useState<KnowledgeDocument | null>(null)
   const job = detail.latestJob
   const progress = job ? Math.max(0, Math.min(100, Math.round(job.progress))) : 0
 
@@ -133,16 +139,38 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
             items={descriptionItems}
           />
 
-          <Title level={5} style={{ margin: '4px 0 0' }}>
-            {t('detail.filesTitle', { count: detail.files.length })}
-          </Title>
+          <div className="knowledge-detail__section-head">
+            <Title level={5} style={{ margin: '4px 0 0' }}>
+              {t('detail.filesTitle', { count: detail.files.length })}
+            </Title>
+            {detail.type === 'CODE' && detail.files.length > 0 ? (
+              <Button
+                size="small"
+                icon={<EyeOutlined />}
+                onClick={() => setFileBrowserState({ path: detail.files[0].path })}
+              >
+                {t('detail.browseFiles')}
+              </Button>
+            ) : null}
+          </div>
           {detail.files.length === 0 ? (
             <Text type="secondary">{t('detail.filesEmpty')}</Text>
           ) : (
             <ul className="knowledge-file-list">
               {detail.files.map((file) => (
                 <li className="knowledge-file-item" key={file.path}>
-                  <span className="knowledge-file-item__path">{file.path}</span>
+                  <div className="knowledge-file-item__head">
+                    <span className="knowledge-file-item__path">{file.path}</span>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<EyeOutlined />}
+                      className="knowledge-file-item__view"
+                      onClick={() => setFileBrowserState({ path: file.path })}
+                    >
+                      {t('detail.viewFile')}
+                    </Button>
+                  </div>
                   <div className="knowledge-file-item__meta">
                     <Tag>{file.language || '-'}</Tag>
                     <span>{formatBytes(file.sizeBytes)}</span>
@@ -167,9 +195,19 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
                 <li className="knowledge-document-item" key={document.id}>
                   <div className="knowledge-document-item__head">
                     <span className="knowledge-document-item__name">{document.filename}</span>
-                    <Tag color={KNOWLEDGE_DOCUMENT_STATUS_COLORS[document.status]}>
-                      {t(`documentStatus.${document.status}`)}
-                    </Tag>
+                    <Space size={4} wrap>
+                      <Tag color={KNOWLEDGE_DOCUMENT_STATUS_COLORS[document.status]}>
+                        {t(`documentStatus.${document.status}`)}
+                      </Tag>
+                      <Button
+                        type="link"
+                        size="small"
+                        icon={<EyeOutlined />}
+                        onClick={() => setPreviewDocument(document)}
+                      >
+                        {t('detail.viewFile')}
+                      </Button>
+                    </Space>
                   </div>
                   {document.errorMessage ? (
                     <Text type="danger" className="knowledge-document-item__error">{document.errorMessage}</Text>
@@ -180,6 +218,24 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
           )}
         </div>
       </Spin>
+
+      {fileBrowserState ? (
+        <KnowledgeFileBrowserModal
+          open
+          base={detail}
+          initialPath={fileBrowserState.path}
+          onClose={() => setFileBrowserState(null)}
+        />
+      ) : null}
+
+      {previewDocument ? (
+        <KnowledgeDocumentPreviewModal
+          open
+          baseId={detail.id}
+          document={previewDocument}
+          onClose={() => setPreviewDocument(null)}
+        />
+      ) : null}
     </ResponsiveModal>
   )
 }

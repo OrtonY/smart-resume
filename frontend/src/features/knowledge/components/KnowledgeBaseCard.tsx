@@ -62,33 +62,35 @@ export function KnowledgeBaseCard({
   return (
     <Card className="glass-card knowledge-card" bordered={false}>
       <div className="knowledge-card__heading">
-        <strong className="knowledge-card__name">{base.name}</strong>
-        <Space size={6} wrap>
+        <Tooltip title={base.name}>
+          <strong className="knowledge-card__name">{base.name}</strong>
+        </Tooltip>
+        <Space size={4} wrap className="knowledge-card__tags">
           <Tag color={base.type === 'CODE' ? 'purple' : 'blue'}>{t(`type.${base.type}`)}</Tag>
           <Tag color={KNOWLEDGE_STATUS_COLORS[base.status]}>{t(`status.${base.status}`)}</Tag>
         </Space>
       </div>
 
       {base.description ? (
-        <Text type="secondary" className="knowledge-card__description">{base.description}</Text>
+        <Text type="secondary" className="knowledge-card__description" title={base.description}>
+          {base.description}
+        </Text>
       ) : null}
 
       <div className="knowledge-card__meta">
-        <div className="knowledge-card__meta-item">
-          <Text type="secondary">{t('card.indexModeLabel')}</Text>
-          <Tooltip title={t(getIndexModeHintKey(base.indexMode))}>
-            <Tag color={KNOWLEDGE_INDEX_MODE_COLORS[base.indexMode]}>{t(`indexMode.${base.indexMode}`)}</Tag>
-          </Tooltip>
-        </div>
-        <div className="knowledge-card__meta-item">
-          <Text type="secondary">{t('card.embeddingModel')}</Text>
-          <Text className="knowledge-card__embedding" ellipsis={{ tooltip: base.embeddingModel ?? undefined }}>
-            {base.embeddingModel || t('card.embeddingModelNone')}
-            {base.embeddingModel && base.embeddingDim
-              ? ` · ${t('card.embeddingDims', { dimensions: base.embeddingDim })}`
-              : ''}
-          </Text>
-        </div>
+        <Tooltip title={t(getIndexModeHintKey(base.indexMode))}>
+          <Tag color={KNOWLEDGE_INDEX_MODE_COLORS[base.indexMode]}>{t(`indexMode.${base.indexMode}`)}</Tag>
+        </Tooltip>
+        <Text
+          type="secondary"
+          className="knowledge-card__embedding"
+          ellipsis={{ tooltip: base.embeddingModel ?? undefined }}
+        >
+          {base.embeddingModel || t('card.embeddingModelNone')}
+          {base.embeddingModel && base.embeddingDim
+            ? ` · ${t('card.embeddingDims', { dimensions: base.embeddingDim })}`
+            : ''}
+        </Text>
       </div>
 
       <KnowledgeStatsGrid base={base} />
@@ -97,25 +99,23 @@ export function KnowledgeBaseCard({
         {job ? (
           <>
             <div className="knowledge-card__job-head">
-              <Text strong>{t('card.job')}</Text>
-              <Space size={6} wrap>
+              <Space size={4} wrap>
                 <Tag>{t(`jobType.${job.jobType}`)}</Tag>
                 <Tag color={KNOWLEDGE_JOB_STATUS_COLORS[job.status]}>{t(`jobStatus.${job.status}`)}</Tag>
               </Space>
+              <Text type="secondary" className="knowledge-card__job-files">
+                {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
+              </Text>
             </div>
             <Progress
               percent={progress}
               size="small"
               status={job.status === 'FAILED' ? 'exception' : job.status === 'SUCCESS' ? 'success' : 'active'}
             />
-            <div className="knowledge-card__job-meta">
-              <Text type="secondary">{t('card.jobProgress', { percent: progress })}</Text>
-              <Text type="secondary">
-                {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
-              </Text>
-            </div>
             {job.message ? (
-              <Text type="secondary" className="knowledge-card__message">{job.message}</Text>
+              <Text type="secondary" className="knowledge-card__message knowledge-card__message--clamped" title={job.message}>
+                {job.message}
+              </Text>
             ) : null}
           </>
         ) : (
@@ -127,15 +127,12 @@ export function KnowledgeBaseCard({
         <Alert
           type="error"
           showIcon
-          message={t('card.error')}
-          description={<span className="knowledge-card__message">{base.errorMessage}</span>}
+          className="knowledge-card__error"
+          message={<span className="knowledge-card__error-text" title={base.errorMessage}>{base.errorMessage}</span>}
         />
       ) : null}
 
       <div className="knowledge-card__footer">
-        <Text type="secondary" className="knowledge-card__updated">
-          {t('card.updatedAt', { time: formatDateTime(base.updatedAt) })}
-        </Text>
         <Space size={4} wrap className="knowledge-card__actions">
           <Button size="small" icon={<EyeOutlined />} onClick={() => onViewDetail(base)}>
             {t('card.viewDetail')}
@@ -177,6 +174,9 @@ export function KnowledgeBaseCard({
             </Button>
           </Popconfirm>
         </Space>
+        <Text type="secondary" className="knowledge-card__updated">
+          {t('card.updatedAt', { time: formatDateTime(base.updatedAt) })}
+        </Text>
       </div>
     </Card>
   )

@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
 import { uploadKnowledgeDocuments, uploadKnowledgeRepository } from '../api/knowledgeApi'
 import {
-  KNOWLEDGE_DEFAULT_MODAL_WIDTH,
   KNOWLEDGE_DOCUMENT_ACCEPT,
   KNOWLEDGE_DOCUMENT_EXTENSIONS,
   KNOWLEDGE_REPOSITORY_ACCEPT,
   KNOWLEDGE_REPOSITORY_EXTENSION,
   KNOWLEDGE_REPOSITORY_MAX_BYTES,
+  KNOWLEDGE_UPLOAD_MODAL_WIDTH,
 } from '../constants'
 import type { KnowledgeBase } from '../types'
 
@@ -49,19 +49,21 @@ export function KnowledgeUploadModal({ open, base, onClose, onUploaded }: Knowle
     const extension = getFileExtension(file.name)
     if (isDocument) {
       if (!(KNOWLEDGE_DOCUMENT_EXTENSIONS as readonly string[]).includes(extension)) {
-        void message.error(t('upload.unsupportedDocument', { name: file.name }))
+        setLocalError(t('upload.unsupportedDocument', { name: file.name }))
         return Upload.LIST_IGNORE
       }
+      setLocalError(null)
       return false
     }
     if (extension !== KNOWLEDGE_REPOSITORY_EXTENSION) {
-      void message.error(t('upload.unsupportedCode'))
+      setLocalError(t('upload.unsupportedCode'))
       return Upload.LIST_IGNORE
     }
     if (file.size > KNOWLEDGE_REPOSITORY_MAX_BYTES) {
-      void message.error(t('upload.codeTooLarge'))
+      setLocalError(t('upload.codeTooLarge'))
       return Upload.LIST_IGNORE
     }
+    setLocalError(null)
     return false
   }
 
@@ -93,23 +95,42 @@ export function KnowledgeUploadModal({ open, base, onClose, onUploaded }: Knowle
       } else {
         await uploadKnowledgeRepository(base.id, files[0])
       }
-      void message.success(t('upload.success'))
       onUploaded(base)
+      void message.success(t('upload.success'))
     } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('upload.failed'))
+      setLocalError(error instanceof Error ? error.message : t('upload.failed'))
     } finally {
       setSubmitting(false)
     }
   }
+
+  const footer = (
+    <Space wrap>
+      <Button onClick={handleClose} disabled={submitting}>
+        {t('common:actions.cancel')}
+      </Button>
+      <Button type="primary" loading={submitting} onClick={() => void handleSubmit()}>
+        {t('upload.submit')}
+      </Button>
+    </Space>
+  )
 
   return (
     <ResponsiveModal
       open={open}
       title={t('upload.title', { name: base.name })}
       onCancel={handleClose}
-      footer={null}
-      width={KNOWLEDGE_DEFAULT_MODAL_WIDTH}
+      footer={footer}
+      mobileFooter={footer}
+      width={KNOWLEDGE_UPLOAD_MODAL_WIDTH}
       destroyOnHidden
+      styles={{
+        body: {
+          padding: 20,
+          maxHeight: 'min(68vh, calc(100dvh - 240px))',
+          overflowY: 'auto',
+        },
+      }}
     >
       <div className="knowledge-upload">
         <div className="knowledge-upload__field">
@@ -133,29 +154,21 @@ export function KnowledgeUploadModal({ open, base, onClose, onUploaded }: Knowle
           </Dragger>
         </div>
 
+        {localError ? (
+          <Alert type="error" showIcon message={localError} closable onClose={() => setLocalError(null)} />
+        ) : null}
+
         <Alert
           type="info"
           showIcon
-          message={t('upload.limitsTitle')}
-          description={t('upload.limits')}
+          message={t('upload.notesTitle')}
+          description={(
+            <div className="knowledge-upload__notes">
+              <div>{t('upload.limits')}</div>
+              <div>{t('upload.privacy')}</div>
+            </div>
+          )}
         />
-        <Alert
-          type="warning"
-          showIcon
-          message={t('upload.privacyTitle')}
-          description={t('upload.privacy')}
-        />
-
-        {localError ? <Alert type="error" showIcon message={localError} /> : null}
-
-        <Space>
-          <Button type="primary" loading={submitting} onClick={() => void handleSubmit()}>
-            {t('upload.submit')}
-          </Button>
-          <Button onClick={handleClose} disabled={submitting}>
-            {t('common:actions.cancel')}
-          </Button>
-        </Space>
       </div>
     </ResponsiveModal>
   )

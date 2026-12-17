@@ -98,3 +98,19 @@ export interface KnowledgeSearchHit {
 export interface KnowledgeSearchResponse {
   hits: KnowledgeSearchHit[]
 }
+
+export interface KnowledgeFileContent {
+  path: string
+  language: string
+  content: string
+  truncated: boolean
+  sizeBytes: number
+}
+
+export interface KnowledgeDocumentContent {
+  id: string
+  filename: string
+  status: KnowledgeDocumentStatus
+  errorMessage: string | null
+  content: string
+}

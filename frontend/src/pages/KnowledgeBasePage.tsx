@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Empty, Spin, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { KnowledgeBaseCard } from '../features/knowledge/components/KnowledgeBaseCard'
 import { KnowledgeBaseDetailModal } from '../features/knowledge/components/KnowledgeBaseDetailModal'
 import { KnowledgeCreateModal } from '../features/knowledge/components/KnowledgeCreateModal'
-import { KnowledgeSearchPanel } from '../features/knowledge/components/KnowledgeSearchPanel'
+import { KnowledgeSearchModal } from '../features/knowledge/components/KnowledgeSearchModal'
 import { KnowledgeUploadModal } from '../features/knowledge/components/KnowledgeUploadModal'
 import {
   deleteKnowledgeBase,
@@ -27,6 +27,7 @@ export function KnowledgeBasePage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [uploadTarget, setUploadTarget] = useState<KnowledgeBase | null>(null)
   const [detail, setDetail] = useState<KnowledgeBase | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -211,6 +212,9 @@ export function KnowledgeBasePage() {
             <Link to="/app">
               <Button icon={<ArrowLeftOutlined />}>{t('page.backToHome')}</Button>
             </Link>
+            <Button icon={<SearchOutlined />} onClick={() => setSearchOpen(true)}>
+              {t('search.trigger')}
+            </Button>
             <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadBases()}>
               {t('common:actions.refresh')}
             </Button>
@@ -219,8 +223,6 @@ export function KnowledgeBasePage() {
             </Button>
           </div>
         </div>
-
-        <KnowledgeSearchPanel bases={bases} loading={loading && bases.length === 0} />
 
         <div className="knowledge-page__list-head">
           <Text strong>{t('page.total', { count: bases.length })}</Text>
@@ -272,6 +274,13 @@ export function KnowledgeBasePage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreated={handleCreated}
+      />
+
+      <KnowledgeSearchModal
+        open={searchOpen}
+        bases={bases}
+        loading={loading && bases.length === 0}
+        onClose={() => setSearchOpen(false)}
       />
 
       {uploadTarget ? (

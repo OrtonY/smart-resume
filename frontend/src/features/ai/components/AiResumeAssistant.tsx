@@ -1,5 +1,5 @@
 import { CloudDownloadOutlined, DeleteOutlined, HistoryOutlined, MessageOutlined, PlusOutlined, QuestionCircleOutlined, RobotOutlined, SettingOutlined } from '@ant-design/icons'
-import { App, Button, Card, Collapse, Empty, Form, Input, InputNumber, List, Popconfirm, Select, Segmented, Space, Spin, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Card, Collapse, Empty, Form, Input, InputNumber, List, Popconfirm, Popover, Select, Segmented, Space, Spin, Tag, Tooltip, Typography } from 'antd'
 import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
@@ -1143,8 +1143,10 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
   const [vendorMetadataList, setVendorMetadataList] = useState<VendorMetadata[]>([])
   const [fetchingModels, setFetchingModels] = useState(false)
   const [fetchedModels, setFetchedModels] = useState<string[] | null>(null)
+  const [chatModelPickerOpen, setChatModelPickerOpen] = useState(false)
   const [fetchingEmbeddingModels, setFetchingEmbeddingModels] = useState(false)
   const [fetchedEmbeddingModels, setFetchedEmbeddingModels] = useState<string[] | null>(null)
+  const [embeddingModelPickerOpen, setEmbeddingModelPickerOpen] = useState(false)
 
   const currentVendorMeta = useMemo(
     () => vendorMetadataList.find((m) => m.vendor === selectedVendor),
@@ -1202,7 +1204,9 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
           setLoading(true)
           setActiveConfigTab('chat')
           setFetchedModels(null)
+          setChatModelPickerOpen(false)
           setFetchedEmbeddingModels(null)
+          setEmbeddingModelPickerOpen(false)
         }
         return Promise.all([getAiConfiguration(), getAiVendors()])
       })
@@ -1244,9 +1248,13 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
       })
       setFetchedModels(response.models)
       if (response.models.length === 0) {
+        setChatModelPickerOpen(false)
         void message.info(t('configuration.modelsEmpty'))
+      } else {
+        setChatModelPickerOpen(true)
       }
     } catch (error) {
+      setChatModelPickerOpen(false)
       void message.error(error instanceof Error ? error.message : t('configuration.fetchModelsFailed'))
     } finally {
       setFetchingModels(false)
@@ -1264,9 +1272,13 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
       })
       setFetchedEmbeddingModels(response.models)
       if (response.models.length === 0) {
+        setEmbeddingModelPickerOpen(false)
         void message.info(t('configuration.modelsEmpty'))
+      } else {
+        setEmbeddingModelPickerOpen(true)
       }
     } catch (error) {
+      setEmbeddingModelPickerOpen(false)
       void message.error(error instanceof Error ? error.message : t('configuration.fetchModelsFailed'))
     } finally {
       setFetchingEmbeddingModels(false)
@@ -1348,7 +1360,13 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
         <div hidden={activeConfigTab !== 'chat'}>
           <Form form={form} layout="vertical" initialValues={{ vendor: 'OpenAI' }}>
             <Form.Item name="vendor" label={t('configuration.vendorLabel')} rules={[{ required: true, message: t('configuration.vendorRequired') }]}>
-              <Select options={vendorOptions} onChange={() => setFetchedModels(null)} />
+              <Select
+                options={vendorOptions}
+                onChange={() => {
+                  setFetchedModels(null)
+                  setChatModelPickerOpen(false)
+                }}
+              />
             </Form.Item>
             <Form.Item name="baseUrl" label={t('configuration.baseUrlLabel')}>
               <Input placeholder={currentVendorMeta?.baseUrlPlaceholder ?? 'https://api.openai.com'} />
@@ -1365,21 +1383,38 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
               />
             </Form.Item>
             <Form.Item label={t('configuration.modelLabel')} required>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="model-picker__row">
                 <Form.Item name="modelName" noStyle rules={[{ required: true, message: t('configuration.modelRequired') }]}>
                   <Input placeholder={currentVendorMeta?.modelNamePlaceholder ?? t('configuration.modelPlaceholderDefault')} />
                 </Form.Item>
-                <Button
-                  icon={<CloudDownloadOutlined />}
-                  loading={fetchingModels}
-                  onClick={() => void handleFetchModels()}
+                <Popover
+                  trigger="click"
+                  placement="bottomRight"
+                  open={chatModelPickerOpen && modelOptions.length > 0}
+                  onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                      setChatModelPickerOpen(false)
+                    }
+                  }}
+                  content={(
+                    <ModelList
+                      models={modelOptions}
+                      onSelect={(model) => {
+                        form.setFieldValue('modelName', model)
+                        setChatModelPickerOpen(false)
+                      }}
+                    />
+                  )}
                 >
-                  {t('configuration.fetchModels')}
-                </Button>
+                  <Button
+                    icon={<CloudDownloadOutlined />}
+                    loading={fetchingModels}
+                    onClick={() => void handleFetchModels()}
+                  >
+                    {t('configuration.fetchModels')}
+                  </Button>
+                </Popover>
               </div>
-              {modelOptions.length > 0 && (
-                <ModelList models={modelOptions} onSelect={(model) => form.setFieldValue('modelName', model)} />
-              )}
             </Form.Item>
           </Form>
         </div>
@@ -1390,7 +1425,13 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
               label={t('configuration.embedding.vendorLabel')}
               rules={[{ required: true, message: t('configuration.embedding.vendorRequired') }]}
             >
-              <Select options={embeddingVendorOptions} onChange={() => setFetchedEmbeddingModels(null)} />
+              <Select
+                options={embeddingVendorOptions}
+                onChange={() => {
+                  setFetchedEmbeddingModels(null)
+                  setEmbeddingModelPickerOpen(false)
+                }}
+              />
             </Form.Item>
             <Form.Item
               name="baseUrl"
@@ -1415,24 +1456,38 @@ function AiConfigurationModal({ open, onClose }: { open: boolean; onClose: () =>
               label={t('configuration.embedding.modelLabel')}
               extra={t('configuration.embedding.modelHint')}
             >
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="model-picker__row">
                 <Form.Item name="modelName" noStyle>
                   <Input allowClear placeholder={t('configuration.embedding.modelPlaceholder')} />
                 </Form.Item>
-                <Button
-                  icon={<CloudDownloadOutlined />}
-                  loading={fetchingEmbeddingModels}
-                  onClick={() => void handleFetchEmbeddingModels()}
+                <Popover
+                  trigger="click"
+                  placement="bottomRight"
+                  open={embeddingModelPickerOpen && embeddingModelOptions.length > 0}
+                  onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                      setEmbeddingModelPickerOpen(false)
+                    }
+                  }}
+                  content={(
+                    <ModelList
+                      models={embeddingModelOptions}
+                      onSelect={(model) => {
+                        embeddingForm.setFieldValue('modelName', model)
+                        setEmbeddingModelPickerOpen(false)
+                      }}
+                    />
+                  )}
                 >
-                  {t('configuration.fetchModels')}
-                </Button>
+                  <Button
+                    icon={<CloudDownloadOutlined />}
+                    loading={fetchingEmbeddingModels}
+                    onClick={() => void handleFetchEmbeddingModels()}
+                  >
+                    {t('configuration.fetchModels')}
+                  </Button>
+                </Popover>
               </div>
-              {embeddingModelOptions.length > 0 && (
-                <ModelList
-                  models={embeddingModelOptions}
-                  onSelect={(model) => embeddingForm.setFieldValue('modelName', model)}
-                />
-              )}
             </Form.Item>
             <Form.Item
               name="dimensions"
@@ -1464,29 +1519,28 @@ function ModelList({ models, onSelect }: { models: string[]; onSelect: (model: s
   }, [models, filter])
 
   return (
-    <div style={{ marginTop: 8, border: '1px solid #d9d9d9', borderRadius: 6, padding: 8, maxHeight: 180, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <div className="model-picker-popover">
       <Input
         size="small"
         placeholder={t('modelList.searchPlaceholder')}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         allowClear
-        style={{ marginBottom: 6 }}
+        className="model-picker-popover__search"
       />
-      <div style={{ overflowY: 'auto', flex: 1 }}>
+      <div className="model-picker-popover__list">
         {filtered.length === 0 ? (
-          <Text type="secondary" style={{ fontSize: 12 }}>{t('modelList.noMatch')}</Text>
+          <Text type="secondary" className="model-picker-popover__empty">{t('modelList.noMatch')}</Text>
         ) : (
           filtered.map((model) => (
-            <div
+            <button
+              type="button"
               key={model}
+              className="model-picker-popover__item"
               onClick={() => onSelect(model)}
-              style={{ padding: '4px 8px', cursor: 'pointer', borderRadius: 4, fontSize: 13 }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = '#f0f0f0' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
             >
               {model}
-            </div>
+            </button>
           ))
         )}
       </div>

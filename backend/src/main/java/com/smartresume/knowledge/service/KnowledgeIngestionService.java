@@ -238,7 +238,8 @@ public class KnowledgeIngestionService {
                 metadata.put("chunkCount", drafts.size());
                 document.setMetadataJson(jsonMapper.writeValueAsString(metadata));
                 document.setUpdatedAt(now);
-                documentMapper.update(document);
+                // ignoreNulls=false so a recovered document clears its previous error_message.
+                documentMapper.update(document, false);
                 indexedCount++;
                 if (parsed.degraded()) {
                     anyDegraded = true;
@@ -258,7 +259,9 @@ public class KnowledgeIngestionService {
             jobService.updateProgress(jobId, 10 + (int) (40.0 * processed / Math.max(1, documents.size())),
                 processed, null);
         }
-        return new IndexOutcome(indexedCount, anyFailed, anyDegraded, truncate(String.join("; ", errors), 1800));
+        String joinedErrors = String.join("; ", errors);
+        return new IndexOutcome(indexedCount, anyFailed, anyDegraded,
+            joinedErrors.isBlank() ? null : truncate(joinedErrors, 1800));
     }
 
     private RepoOutcome indexRepositoryFiles(
