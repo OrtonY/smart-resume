@@ -209,7 +209,10 @@ public class KnowledgeBaseService {
         }
         entity.setErrorMessage(errorMessage);
         entity.setUpdatedAt(LocalDateTime.now());
-        baseMapper.update(entity);
+        // MyBatis-Flex's update(entity) ignores null fields, which would keep stale error_message
+        // values after a successful reindex. The entity was loaded from the database, so writing
+        // nulls back only clears fields that are intentionally empty now.
+        baseMapper.update(entity, false);
         return entity;
     }
 

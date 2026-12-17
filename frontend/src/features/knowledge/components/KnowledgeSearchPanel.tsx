@@ -1,4 +1,4 @@
-import { App, Button, Card, Empty, Input, Select, Space, Tag, Typography } from 'antd'
+import { Button, Empty, Input, Select, Space, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { searchKnowledgeBases } from '../api/knowledgeApi'
@@ -10,7 +10,6 @@ const { Text } = Typography
 
 export function KnowledgeSearchPanel({ bases, loading = false }: { bases: KnowledgeBase[]; loading?: boolean }) {
   const { t } = useTranslation('knowledge')
-  const { message } = App.useApp()
   const searchable = useMemo(() => bases.filter(isKnowledgeSearchable), [bases])
   const searchableIds = useMemo(() => searchable.map((base) => base.id), [searchable])
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null)
@@ -19,6 +18,7 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
   const [searched, setSearched] = useState(false)
   const [hits, setHits] = useState<KnowledgeSearchHit[]>([])
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({})
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const effectiveSelectedIds = useMemo(() => {
     if (selectedIds === null) {
@@ -30,13 +30,14 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
   async function handleSearch() {
     const trimmed = query.trim()
     if (effectiveSelectedIds.length === 0) {
-      void message.warning(t('search.kbRequired'))
+      setErrorMessage(t('search.kbRequired'))
       return
     }
     if (!trimmed) {
-      void message.warning(t('search.queryRequired'))
+      setErrorMessage(t('search.queryRequired'))
       return
     }
+    setErrorMessage(null)
     setSearching(true)
     try {
       const response = await searchKnowledgeBases({
@@ -48,18 +49,15 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
       setSearched(true)
       setExpandedKeys({})
     } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('search.failed'))
+      setErrorMessage(error instanceof Error ? error.message : t('search.failed'))
     } finally {
       setSearching(false)
     }
   }
 
   return (
-    <Card className="glass-card knowledge-search-card" bordered={false}>
-      <div className="knowledge-search__head">
-        <Text strong className="knowledge-search__title">{t('search.title')}</Text>
-        <Text type="secondary" className="knowledge-search__desc">{t('search.description')}</Text>
-      </div>
+    <div className="knowledge-search">
+      <Text type="secondary" className="knowledge-search__desc">{t('search.description')}</Text>
 
       {searchable.length === 0 ? (
         <Text type="secondary">{loading ? t('common:actions.loading') : t('search.empty')}</Text>
@@ -71,7 +69,10 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
               allowClear
               maxTagCount="responsive"
               value={effectiveSelectedIds}
-              onChange={(value: string[]) => setSelectedIds(value)}
+              onChange={(value: string[]) => {
+                setSelectedIds(value)
+                setErrorMessage(null)
+              }}
               options={searchable.map((base) => ({ value: base.id, label: base.name }))}
               placeholder={t('search.kbPlaceholder')}
               aria-label={t('search.kbLabel')}
@@ -79,7 +80,10 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
             <Input.Search
               allowClear
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setErrorMessage(null)
+              }}
               onSearch={() => void handleSearch()}
               placeholder={t('search.queryPlaceholder')}
               enterButton={t('search.submit')}
@@ -87,6 +91,10 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
               aria-label={t('search.queryPlaceholder')}
             />
           </div>
+
+          {errorMessage ? (
+            <Text type="danger" className="knowledge-search__error" role="alert">{errorMessage}</Text>
+          ) : null}
 
           {searched ? (
             <div className="knowledge-search__results">
@@ -144,6 +152,6 @@ export function KnowledgeSearchPanel({ bases, loading = false }: { bases: Knowle
           ) : null}
         </>
       )}
-    </Card>
+    </div>
   )
 }

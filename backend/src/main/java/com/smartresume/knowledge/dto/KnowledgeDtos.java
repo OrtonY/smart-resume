@@ -89,6 +89,24 @@ public final class KnowledgeDtos {
     public record KnowledgeUploadResponse(String jobId) {
     }
 
+    public record KnowledgeFileContentResponse(
+        String path,
+        String language,
+        String content,
+        boolean truncated,
+        long sizeBytes
+    ) {
+    }
+
+    public record KnowledgeDocumentContentResponse(
+        String id,
+        String filename,
+        String status,
+        String errorMessage,
+        String content
+    ) {
+    }
+
     public record KnowledgeSearchRequest(
         List<String> knowledgeBaseIds,
         @NotBlank(message = "{validation.knowledge.queryRequired}")
