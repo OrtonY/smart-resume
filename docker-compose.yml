@@ -80,7 +80,7 @@ services:
 
   # Spring Boot 后端
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.5}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.6}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -132,7 +132,7 @@ services:
 
   # React 前端
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-frontend:${APP_VERSION:-v1.3.5}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-frontend:${APP_VERSION:-v1.3.6}
     build:
       context: ./frontend
       dockerfile: Dockerfile

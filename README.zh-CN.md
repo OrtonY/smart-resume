@@ -252,7 +252,7 @@ docker-compose up -d
 
 ### 在线更新
 
-推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`；镜像与 manifest 发布完成后，同一工作流会自动创建 GitHub Release 并生成发布说明。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.5}`，同时保留 `build:` 供本地与首次部署使用。
+推送 `v*` 标签时，`.github/workflows/release-images.yml` 会构建并推送多架构预构建镜像到 GitHub Container Registry（GHCR）：`ghcr.io/ortony/smart-resume-backend:<tag>` 与 `ghcr.io/ortony/smart-resume-frontend:<tag>`；镜像与 manifest 发布完成后，同一工作流会自动创建 GitHub Release 并生成发布说明。Compose 使用 `${IMAGE_REGISTRY:-ghcr.io}` 与 `${APP_VERSION:-v1.3.6}`，同时保留 `build:` 供本地与首次部署使用。
 
 **前置准备**
 

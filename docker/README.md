@@ -326,7 +326,7 @@ SMART_RESUME_MINERU_BASE_URL=http://192.168.1.20:8000
 
 | 配置项 | 说明 | 默认值 |
 |--------|------|--------|
-| `APP_VERSION` | 当前运行版本，也是 Compose 使用的镜像 tag | `v1.3.5` |
+| `APP_VERSION` | 当前运行版本，也是 Compose 使用的镜像 tag | `v1.3.6` |
 | `IMAGE_REGISTRY` | 镜像仓库地址 | `ghcr.io` |
 | `UPDATE_GITHUB_REPO` | 检查更新使用的 GitHub 仓库 | `OrtonY/smart-resume` |
 | `UPDATE_GITHUB_WEB_BASE_URL` | 检查更新访问的 GitHub 网页地址 | `https://github.com` |
