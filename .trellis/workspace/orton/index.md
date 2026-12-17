@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 92
+- **Total Sessions**: 93
 - **Last Active**: 2026-12-17
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1050 | Active |
+| `journal-2.md` | ~1085 | Active |
 | `journal-1.md` | ~1980 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 93 | 2026-12-17 | 知识库与 AI 配置体验优化 | `86735f8`, `b180444`, `f0605a0` | `feature/knowledge-base-ux-polish` |
 | 92 | 2026-12-17 | RAG knowledge base MVP: wrap-up, archive and PR | `023ec66`, `2f4fffd`, `e8d1c8f`, `2c0b2ed`, `b6f2068` | `feature/rag-knowledge-base` |
 | 91 | 2026-12-17 | CPU/GPU also switched purely from .env | `-` | `feature/rag-knowledge-base` |
 | 90 | 2026-12-17 | Simplify external DB / MinerU switching to pure .env | `-` | `feature/rag-knowledge-base` |
