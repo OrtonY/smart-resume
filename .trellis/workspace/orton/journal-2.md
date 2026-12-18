@@ -1083,3 +1083,39 @@ Committed the complete RAG knowledge base MVP (backend, frontend, deployment con
 ### Next Steps
 
 - None - task complete
+
+
+## Session 94: 在线更新自动执行与知识库交互优化
+
+**Date**: 2026-12-18
+**Task**: 在线更新自动执行与知识库交互优化
+**Branch**: `feature/update-ux-upload`
+
+### Summary
+
+Docker Compose 新增 updater sidecar 自动执行在线更新并发布多架构镜像；版本更新卡片改为小图标 Popover；知识库上传弹窗两段式布局、卡片操作栏紧凑化、任务状态改为构建文案与完成提示，详情弹窗按类型互斥显示文件/文档列表。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `eab8ec4` | (see git log) |
+| `8a4ecb6` | (see git log) |
+| `1f8a10d` | (see git log) |
+| `9a91f88` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
