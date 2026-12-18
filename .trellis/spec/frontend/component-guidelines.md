@@ -198,6 +198,23 @@ Without explicit overrides, a phone exports a "mobile-shaped" PDF (single-column
 
 ---
 
+## Compact Status / Help Info: Icon + Hover/Focus Popover
+
+**What**: When secondary status, progress, release notes or help text would otherwise sit inline in a form modal/card and push following content down, move it into a small circular icon `Button` with a `Popover` opened on `trigger={['hover', 'focus']}`. The `Button` must have an `aria-label` from i18n; Popover content width uses `min(<max>px, 78vw)` and long scrollable text areas set `max-height` + `overflow-y: auto` + `overflow-wrap: anywhere`.
+
+**Why**: Inline `Alert` blocks inside System Settings and the knowledge upload modal changed card/modal height and pushed the password form or upload file list out of view.
+
+**Examples**:
+- `VersionUpdateCard`: status icon beside current version shows update progress/errors/manual command; check icon beside the check button shows up-to-date/available release notes (with bottom `更新` button)/error. No inline `Alert` in the card.
+- `KnowledgeUploadModal`: upload notes (`limits` + `privacy`) live behind a small `ExclamationCircleOutlined` icon button in the field header instead of a bottom `Alert`, leaving room for the selected file list.
+
+**Contract**:
+- Do not hardcode semantic colors; use `theme.useToken()` tokens.
+- Icon labels/titles all come from `system.json` / `knowledge.json` i18n keys (zh-CN + en-US).
+- If an action inside a Popover opens a modal (e.g. update confirmation), control Popover open state and close it before opening the modal.
+
+---
+
 ## Accessibility
 
 <!-- A11y requirements and patterns -->

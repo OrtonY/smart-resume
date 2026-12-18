@@ -261,10 +261,11 @@ docker-compose up -d
 
 **在系统设置中检查与更新**
 
-- 管理员在“系统设置”中可见“版本更新”卡片：当前版本、“检查更新”按钮、更新说明与“更新”按钮。
+- 管理员在“系统设置”中可见“版本更新”卡片：当前版本、“检查更新”按钮；检查结果以小图标显示在按钮右侧，更新进度以小图标显示在当前版本右侧，鼠标悬浮或键盘聚焦图标时弹框展示详情（有新版本时弹框底部提供“更新”按钮），不会把下方表单往下挤。
 - 检查更新由后端请求 `https://github.com/<repo>/releases/latest` 并解析重定向 `Location` 得到最新版本（可用 `SMART_RESUME_UPDATE_WEB_BASE_URL` 覆盖，默认 `https://github.com`，无需 Token）；遇 GitHub 限流时按 `Retry-After` / `x-ratelimit-reset` 等待恢复，期间不重复请求并返回已有缓存或提示稍后重试。
-- `manual` 模式（未安装主机侧 updater 时的默认模式）：点击“更新”后展示需要在服务器执行的命令 `./update.sh vX.Y.Z`。
-- `updater` 模式（存在 `update-state/updater.installed` 标记文件或设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`）：界面写入 `update-state/request.json`，主机 updater 执行同一脚本，界面轮询更新状态。
+- Docker Compose 部署默认启动 `updater` sidecar（`smart-resume-updater`）：自动写入 `update-state/updater.installed`，点击“更新”并二次确认后写入 `update-state/request.json`，由 sidecar 启动独立作业容器调用 `update.sh` 自动完成备份、拉取镜像、切换版本、健康检查与失败回滚，无需手动执行脚本；界面轮询更新状态并在进度图标弹框中展示。
+- `manual` 模式（未启用或未启动 updater，例如设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=false` 或直接运行后端源码）：点击“更新”后在进度图标弹框中展示可复制的 `./update.sh vX.Y.Z` 命令。
+- 从旧版本升级的 Docker 部署需同步最新的 `docker-compose.yml`、`updater/`（含 `Dockerfile` 与 `sidecar-updater.sh`）后重新执行 `docker compose up -d`；`updater` 镜像使用独立固定标签 `latest`（发布工作流会同步构建推送多架构镜像），不会在更新时被重建打断当前任务。
 
 **手动执行 `update.sh`**
 
@@ -276,7 +277,11 @@ cd /path/to/smart-resume
 
 脚本会在 `update-state/update.lock` 加锁，记录当前 `APP_VERSION`、数据库容器 ID 以及 PostgreSQL 数据卷名与 CreatedAt，然后把 `.env`、`docker-compose.yml`、`docker/nginx/` 以及 `pg_dump --clean --if-exists` 数据库备份保存到 `backup/pre-<tag>-<时间>/`（保留最近 5 份）。随后只修改 `.env` 中的 `APP_VERSION=` 一行，执行 `docker compose pull`（`--no-pull` 时跳过）与 `docker compose up -d --no-build`（绝不执行 `down -v`），重建 nginx 以刷新上游容器地址，然后校验 database、backend `/actuator/health`、nginx `/health`、经 nginx 代理的 `/api/system/bootstrap` 与前端首页 `/` 均正常，并校验数据库容器 ID 与 PostgreSQL 数据卷名/CreatedAt 未变化，最后写入 `update-state/status.json`。失败时会恢复 `.env`、启动旧版本并刷新 nginx、等待健康并写入 `rolled_back`；不会自动回滚数据库数据。
 
-**主机侧 updater（systemd timer）**
+**主机侧 updater（Docker Compose sidecar / 兜底 systemd timer）**
+
+Docker Compose 部署自带 `smart-resume-updater` 服务（见 `docker-compose.yml` 的 `updater`），随 `docker compose up -d` 自动启动，无需额外安装。它挂载 Docker socket 与部署目录，检测到 `update-state/request.json` 后以相同宿主机路径启动一次性作业容器执行 `updater/updater.sh --once`，调用同一 `update.sh` 完成更新并清理请求。
+
+不使用 Compose sidecar（例如仅运行后端源码，或需要完全关闭 Docker socket 权限）时，可改用主机侧 systemd timer 作为兜底：
 
 ```bash
 sudo ./updater/install-systemd.sh --dry-run   # 预览将要生成的 unit
