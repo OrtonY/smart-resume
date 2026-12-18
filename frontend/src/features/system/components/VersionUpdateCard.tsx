@@ -1,7 +1,15 @@
-import { CloudDownloadOutlined, CopyOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Space, Typography } from 'antd'
+import {
+  ArrowUpOutlined,
+  CheckCircleOutlined,
+  CloudDownloadOutlined,
+  CopyOutlined,
+  ExclamationCircleOutlined,
+  ReloadOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
+import { App, Button, Popover, Space, theme, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { copyToClipboard } from '../../../lib/copyToClipboard'
 import { checkForUpdate, getUpdateStatus, getUpdateVersion, requestUpdate } from '../api/systemApi'
@@ -16,8 +24,7 @@ const { Text } = Typography
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 150
 const TERMINAL_STATES = ['succeeded', 'failed', 'rolled_back']
-// Single-line inline alerts match the default 32px Ant Design button height next to them.
-const INLINE_ALERT_STYLE: CSSProperties = { padding: '4px 12px' }
+const POPOVER_TRIGGER: ('hover' | 'focus')[] = ['hover', 'focus']
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -26,6 +33,7 @@ function errorMessage(error: unknown, fallback: string) {
 export function VersionUpdateCard() {
   const { message, modal } = App.useApp()
   const { t } = useTranslation('system')
+  const { token } = theme.useToken()
 
   const [versionInfo, setVersionInfo] = useState<UpdateVersionInfo | null>(null)
   const [loadingVersion, setLoadingVersion] = useState(true)
@@ -34,6 +42,7 @@ export function VersionUpdateCard() {
   const [checking, setChecking] = useState(false)
   const [checkResult, setCheckResult] = useState<UpdateCheckResponse | null>(null)
   const [checkError, setCheckError] = useState<string | null>(null)
+  const [checkPopoverOpen, setCheckPopoverOpen] = useState(false)
 
   const [requesting, setRequesting] = useState(false)
   const [requestError, setRequestError] = useState<string | null>(null)
@@ -144,6 +153,7 @@ export function VersionUpdateCard() {
       setCheckResult(result)
     } catch (error: unknown) {
       const text = errorMessage(error, t('update.messages.checkFailed'))
+      setCheckResult(null)
       setCheckError(text)
       void message.error(text)
     } finally {
@@ -187,6 +197,7 @@ export function VersionUpdateCard() {
       return
     }
     const version = checkResult.latestVersion
+    setCheckPopoverOpen(false)
     modal.confirm({
       title: t('update.confirm.title', { version }),
       content: (
@@ -214,12 +225,141 @@ export function VersionUpdateCard() {
   const showStatusSection =
     status !== null &&
     (status.pending || status.state !== 'idle' || requestResult?.mode === 'updater')
-  const statusAlertType =
-    status?.state === 'succeeded'
-      ? 'success'
-      : status?.state === 'failed' || status?.state === 'rolled_back'
-        ? 'error'
-        : 'info'
+  const statusInProgress =
+    requesting || (status !== null && (status.pending || !TERMINAL_STATES.includes(status.state)))
+  const hasStatusError =
+    Boolean(versionError || requestError || statusError) ||
+    status?.state === 'failed' ||
+    status?.state === 'rolled_back'
+  const showManualCommand = requestResult?.mode === 'manual' && Boolean(requestResult.command)
+  const showStatusIcon = hasStatusError || showManualCommand || showStatusSection || requesting
+
+  let statusIcon: ReactNode = <SyncOutlined spin={statusInProgress} />
+  let statusIconColor = token.colorPrimary
+  if (hasStatusError) {
+    statusIcon = <ExclamationCircleOutlined />
+    statusIconColor = token.colorError
+  } else if (status?.state === 'succeeded') {
+    statusIcon = <CheckCircleOutlined />
+    statusIconColor = token.colorSuccess
+  } else if (showManualCommand) {
+    statusIcon = <ExclamationCircleOutlined />
+    statusIconColor = token.colorWarning
+  }
+
+  const statusPopoverContent = (
+    <div className="version-update-popover">
+      {versionError ? <Text type={'danger'}>{versionError}</Text> : null}
+      {requestError ? <Text type={'danger'}>{requestError}</Text> : null}
+      {statusError ? <Text type={'danger'}>{statusError}</Text> : null}
+      {requesting ? <Text>{t('update.submitting')}</Text> : null}
+      {showManualCommand && requestResult?.command ? (
+        <div className="version-update-popover__section">
+          <Text strong>{t('update.manual.title')}</Text>
+          <Text>{t('update.manual.description')}</Text>
+          <Space align={'center'} size={8} wrap>
+            <Text code>{requestResult.command}</Text>
+            <Button
+              size={'small'}
+              icon={<CopyOutlined />}
+              onClick={() => void handleCopyCommand(requestResult.command ?? '')}
+            >
+              {t('update.manual.copy')}
+            </Button>
+          </Space>
+          <Text type={'secondary'}>{t('update.manual.hint')}</Text>
+        </div>
+      ) : null}
+      {showStatusSection && status ? (
+        <div className="version-update-popover__section">
+          <Text strong>{`${t('update.updater.title')}: ${stateLabel(status.state)}`}</Text>
+          {status.targetVersion ? (
+            <Text>{t('update.updater.targetVersion', { version: status.targetVersion })}</Text>
+          ) : null}
+          {status.message ? (
+            <div className="version-update-popover__message">{status.message}</div>
+          ) : null}
+          {status.startedAt ? (
+            <Text type={'secondary'}>
+              {status.finishedAt ? `${status.startedAt} → ${status.finishedAt}` : status.startedAt}
+            </Text>
+          ) : null}
+          {status.pending || !TERMINAL_STATES.includes(status.state) ? (
+            <Text type={'secondary'}>{t('update.updater.pendingHint')}</Text>
+          ) : null}
+          {status.state === 'failed' || status.state === 'rolled_back' ? (
+            <Text type={'secondary'}>{t('update.updater.failureHint')}</Text>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+
+  const hasCheckResult = Boolean(checkError || checkResult)
+  let checkIcon: ReactNode = <CheckCircleOutlined />
+  let checkIconColor = token.colorSuccess
+  let checkTitle = ''
+  let checkAriaLabel = t('update.resultIconLabel')
+  let checkContent: ReactNode = null
+
+  if (checkError) {
+    checkIcon = <ExclamationCircleOutlined />
+    checkIconColor = token.colorError
+    checkTitle = t('update.messages.checkFailed')
+    checkAriaLabel = t('update.messages.checkFailed')
+    checkContent = (
+      <div className="version-update-popover">
+        <Text type={'danger'}>{checkError}</Text>
+      </div>
+    )
+  } else if (checkResult && !checkResult.updateAvailable) {
+    checkIcon = <CheckCircleOutlined />
+    checkIconColor = token.colorSuccess
+    checkTitle = t('update.upToDate', { version: checkResult.currentVersion })
+    checkAriaLabel = checkTitle
+    checkContent = (
+      <div className="version-update-popover">
+        <Text>{t('update.upToDate', { version: checkResult.currentVersion })}</Text>
+      </div>
+    )
+  } else if (checkResult && checkResult.updateAvailable) {
+    checkIcon = <ArrowUpOutlined />
+    checkIconColor = token.colorWarning
+    checkTitle = t('update.updateAvailable', { version: checkResult.latestVersion })
+    checkAriaLabel = checkTitle
+    checkContent = (
+      <div className="version-update-popover">
+        {checkResult.publishedAt ? (
+          <Text type={'secondary'}>
+            {t('update.publishedAt', { time: checkResult.publishedAt })}
+          </Text>
+        ) : null}
+        {checkResult.releaseNotes ? (
+          <div className="version-update-popover__section">
+            <Text strong>{t('update.releaseNotes')}</Text>
+            <div className="version-update-popover__notes">{checkResult.releaseNotes}</div>
+          </div>
+        ) : (
+          <Text type={'secondary'}>{t('update.noReleaseNotes')}</Text>
+        )}
+        {checkResult.releaseUrl ? (
+          <a
+            href={checkResult.releaseUrl}
+            target={'_blank'}
+            rel={'noopener noreferrer'}
+            className="version-update-popover__link"
+          >
+            {t('update.releaseLink')}
+          </a>
+        ) : null}
+        <div className="version-update-popover__actions">
+          <Button type={'primary'} loading={requesting} onClick={() => handleUpdateClick()}>
+            {t('update.updateButton')}
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={{ borderTop: '1px solid rgba(20, 33, 61, 0.08)', paddingTop: 16 }}>
@@ -229,146 +369,63 @@ export function VersionUpdateCard() {
           <Text strong>{t('update.title')}</Text>
         </Space>
 
-        <div>
-          <Text type={'secondary'}>{t('update.currentVersion')}: </Text>
-          <Text strong>{loadingVersion ? '...' : versionInfo?.version ?? '-'}</Text>
-          {versionInfo?.buildTime ? (
-            <Text type={'secondary'}> ({t('update.buildTime', { time: versionInfo.buildTime })})</Text>
+        <div className="version-update-card__row">
+          <div className="version-update-card__version">
+            <Text type={'secondary'}>{t('update.currentVersion')}: </Text>
+            <Text strong>{loadingVersion ? '...' : versionInfo?.version ?? '-'}</Text>
+            {versionInfo?.buildTime ? (
+              <Text type={'secondary'}> ({t('update.buildTime', { time: versionInfo.buildTime })})</Text>
+            ) : null}
+          </div>
+          {showStatusIcon ? (
+            <Popover
+              title={t('update.statusTitle')}
+              content={statusPopoverContent}
+              trigger={POPOVER_TRIGGER}
+              placement={'bottomLeft'}
+            >
+              <Button
+                type={'text'}
+                size={'small'}
+                shape={'circle'}
+                className={'version-update-card__icon'}
+                icon={statusIcon}
+                style={{ color: statusIconColor }}
+                aria-label={t('update.statusIconLabel')}
+              />
+            </Popover>
           ) : null}
         </div>
 
-        {versionError ? <Alert type={'error'} showIcon message={versionError} /> : null}
-
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%', minWidth: 0 }}>
+        <div className="version-update-card__row">
           <Button
             icon={<ReloadOutlined />}
             loading={checking}
-            style={{ flexShrink: 0 }}
             onClick={() => void handleCheck()}
           >
             {checking ? t('update.checking') : t('update.checkButton')}
           </Button>
-
-          <div style={{ flex: '1 1 0', minWidth: 0 }}>
-            {checkError ? (
-              <Alert type={'error'} showIcon message={checkError} style={INLINE_ALERT_STYLE} />
-            ) : null}
-
-            {checkResult && !checkResult.updateAvailable ? (
-              <Alert
-                type={'success'}
-                showIcon
-                message={t('update.upToDate', { version: checkResult.currentVersion })}
-                style={INLINE_ALERT_STYLE}
+          {hasCheckResult ? (
+            <Popover
+              title={checkTitle}
+              content={checkContent}
+              trigger={POPOVER_TRIGGER}
+              placement={'bottomLeft'}
+              open={checkPopoverOpen}
+              onOpenChange={setCheckPopoverOpen}
+            >
+              <Button
+                type={'text'}
+                size={'small'}
+                shape={'circle'}
+                className={'version-update-card__icon'}
+                icon={checkIcon}
+                style={{ color: checkIconColor }}
+                aria-label={checkAriaLabel}
               />
-            ) : null}
-
-            {checkResult && checkResult.updateAvailable ? (
-              <Alert
-                type={'info'}
-                showIcon
-                message={t('update.updateAvailable', { version: checkResult.latestVersion })}
-                description={
-                  <Space direction={'vertical'} size={8} style={{ width: '100%' }}>
-                    {checkResult.publishedAt ? (
-                      <Text type={'secondary'}>
-                        {t('update.publishedAt', { time: checkResult.publishedAt })}
-                      </Text>
-                    ) : null}
-                    {checkResult.releaseNotes ? (
-                      <div>
-                        <Text strong>{t('update.releaseNotes')}</Text>
-                        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 4 }}>
-                          {checkResult.releaseNotes}
-                        </div>
-                      </div>
-                    ) : (
-                      <Text type={'secondary'}>{t('update.noReleaseNotes')}</Text>
-                    )}
-                    {checkResult.releaseUrl ? (
-                      <a
-                        href={checkResult.releaseUrl}
-                        target={'_blank'}
-                        rel={'noopener noreferrer'}
-                        style={{ overflowWrap: 'anywhere' }}
-                      >
-                        {t('update.releaseLink')}
-                      </a>
-                    ) : null}
-                    <div>
-                      <Button
-                        type={'primary'}
-                        loading={requesting}
-                        onClick={() => handleUpdateClick()}
-                      >
-                        {t('update.updateButton')}
-                      </Button>
-                    </div>
-                  </Space>
-                }
-              />
-            ) : null}
-          </div>
+            </Popover>
+          ) : null}
         </div>
-
-        {requestError ? <Alert type={'error'} showIcon message={requestError} /> : null}
-
-        {requestResult?.mode === 'manual' && requestResult.command ? (
-          <Alert
-            type={'warning'}
-            showIcon
-            message={t('update.manual.title')}
-            description={
-              <Space direction={'vertical'} size={8} style={{ width: '100%' }}>
-                <Text>{t('update.manual.description')}</Text>
-                <Space align={'center'} size={8} wrap>
-                  <Text code>{requestResult.command}</Text>
-                  <Button
-                    size={'small'}
-                    icon={<CopyOutlined />}
-                    onClick={() => void handleCopyCommand(requestResult.command ?? '')}
-                  >
-                    {t('update.manual.copy')}
-                  </Button>
-                </Space>
-                <Text type={'secondary'}>{t('update.manual.hint')}</Text>
-              </Space>
-            }
-          />
-        ) : null}
-
-        {statusError ? <Alert type={'error'} showIcon message={statusError} /> : null}
-
-        {showStatusSection && status ? (
-          <Alert
-            type={statusAlertType}
-            showIcon
-            message={`${t('update.updater.title')}: ${stateLabel(status.state)}`}
-            description={
-              <Space direction={'vertical'} size={4} style={{ width: '100%' }}>
-                {status.targetVersion ? (
-                  <Text>{t('update.updater.targetVersion', { version: status.targetVersion })}</Text>
-                ) : null}
-                {status.message ? (
-                  <div style={{ whiteSpace: 'pre-wrap' }}>{status.message}</div>
-                ) : null}
-                {status.startedAt ? (
-                  <Text type={'secondary'}>
-                    {status.finishedAt
-                      ? `${status.startedAt} → ${status.finishedAt}`
-                      : status.startedAt}
-                  </Text>
-                ) : null}
-                {status.pending || !TERMINAL_STATES.includes(status.state) ? (
-                  <Text type={'secondary'}>{t('update.updater.pendingHint')}</Text>
-                ) : null}
-                {status.state === 'failed' || status.state === 'rolled_back' ? (
-                  <Text type={'secondary'}>{t('update.updater.failureHint')}</Text>
-                ) : null}
-              </Space>
-            }
-          />
-        ) : null}
       </Space>
     </div>
   )
