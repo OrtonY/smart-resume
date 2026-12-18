@@ -325,6 +325,59 @@ a {
   background: rgba(255, 255, 255, 0.66);
 }
 
+.version-update-card__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.version-update-card__version {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.version-update-card__icon {
+  flex-shrink: 0;
+}
+
+.version-update-popover {
+  display: grid;
+  gap: 8px;
+  width: min(340px, 78vw);
+  font-size: 13px;
+}
+
+.version-update-popover__section {
+  display: grid;
+  gap: 6px;
+}
+
+.version-update-popover__message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.version-update-popover__notes {
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(20, 33, 61, 0.04);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.version-update-popover__link {
+  overflow-wrap: anywhere;
+}
+
+.version-update-popover__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .workspace-hub__toolbar {
   padding: 16px 18px;
   border-radius: 22px;
@@ -5456,8 +5509,23 @@ html.resume-export-document .resume-preview-paper--page:last-child {
 .knowledge-card__actions.ant-space {
   display: flex;
   flex-wrap: wrap;
+  column-gap: 4px;
   row-gap: 6px;
   width: 100%;
+}
+
+.knowledge-card__actions .ant-btn-sm {
+  padding-inline: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.knowledge-card__actions .ant-btn-sm .anticon {
+  font-size: 12px;
+}
+
+.knowledge-card__actions .ant-btn-sm > .anticon + span {
+  margin-inline-start: 4px;
 }
 
 .knowledge-search {
@@ -5843,29 +5911,174 @@ html.resume-export-document .resume-preview-paper--page:last-child {
 }
 
 .knowledge-upload {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
 }
 
 .knowledge-upload__field {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.knowledge-upload__field-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.knowledge-upload__field-header .ant-typography {
+  font-size: 16px;
+}
+
+.knowledge-upload__field-icon {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .knowledge-upload__hint {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .knowledge-upload__notes {
   display: grid;
   gap: 4px;
+  max-width: min(320px, 78vw);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.knowledge-upload .ant-upload-list {
-  max-height: 160px;
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger {
+  display: block;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-drag {
+  padding: 8px 12px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-drag .ant-upload {
+  padding: 0;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-drag-icon {
+  margin-bottom: 2px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-drag-icon .anticon {
+  font-size: 26px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-text {
+  margin-bottom: 2px;
+  font-size: 14px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger .ant-upload-hint {
+  font-size: 12px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger--compact .ant-upload-drag {
+  padding: 6px 12px;
+}
+
+.knowledge-upload .ant-upload-wrapper.knowledge-upload__dragger--compact .ant-upload-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.knowledge-upload__files {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 110px;
+  padding: 12px 14px;
+  border: 1px solid rgba(20, 33, 61, 0.08);
+  border-radius: 12px;
+  background: rgba(20, 33, 61, 0.025);
+}
+
+.knowledge-upload__files-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.knowledge-upload__clear.ant-btn {
+  height: auto;
+  margin-left: auto;
+  padding: 0 2px;
+}
+
+.knowledge-upload__file-list {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 6px 12px;
+  align-content: start;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+.knowledge-upload__file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(20, 33, 61, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  transition: background-color 0.2s ease;
+}
+
+.knowledge-upload__file-item:hover {
+  background: rgba(49, 87, 164, 0.06);
+}
+
+.knowledge-upload__file-icon {
+  flex-shrink: 0;
+  color: rgba(49, 87, 164, 0.75);
+  font-size: 14px;
+}
+
+.knowledge-upload__file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.knowledge-upload__file-remove.ant-btn {
+  flex-shrink: 0;
+  color: rgba(20, 33, 61, 0.45);
+}
+
+.knowledge-upload__file-remove.ant-btn:hover {
+  color: rgba(20, 33, 61, 0.8);
+}
+
+.knowledge-upload__files-empty {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 0;
+  padding: 12px;
+  color: rgba(20, 33, 61, 0.45);
+  font-size: 13px;
+  text-align: center;
 }
 
 /* ===== AI configuration tabs + embedding ===== */

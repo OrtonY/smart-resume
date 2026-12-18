@@ -1,5 +1,5 @@
-import { InboxOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Space, Typography, Upload, type UploadFile, type UploadProps } from 'antd'
+import { DeleteOutlined, ExclamationCircleOutlined, InboxOutlined, PaperClipOutlined } from '@ant-design/icons'
+import { Alert, App, Button, Popover, Space, Tag, Typography, Upload, type UploadFile, type UploadProps } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ResponsiveModal } from '../../../components/shared/ResponsiveModal'
@@ -104,6 +104,25 @@ export function KnowledgeUploadModal({ open, base, onClose, onUploaded }: Knowle
     }
   }
 
+  function handleClearFiles() {
+    if (submitting) {
+      return
+    }
+    setFileList([])
+    setLocalError(null)
+  }
+
+  function handleRemoveFile(uid: string) {
+    if (submitting) {
+      return
+    }
+    setFileList((current) => current.filter((item) => item.uid !== uid))
+    setLocalError(null)
+  }
+
+  const hasFiles = fileList.length > 0
+  const compactDragger = isDocument && hasFiles
+
   const footer = (
     <Space wrap>
       <Button onClick={handleClose} disabled={submitting}>
@@ -126,49 +145,113 @@ export function KnowledgeUploadModal({ open, base, onClose, onUploaded }: Knowle
       destroyOnHidden
       styles={{
         body: {
-          padding: 20,
-          maxHeight: 'min(68vh, calc(100dvh - 240px))',
-          overflowY: 'auto',
+          padding: 28,
+          boxSizing: 'border-box',
+          height: 'clamp(300px, calc(52dvh - 100px), 470px)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
         },
       }}
     >
-      <div className="knowledge-upload">
+      <div className={`knowledge-upload ${isDocument ? 'knowledge-upload--documents' : ''}`}>
         <div className="knowledge-upload__field">
-          <Text strong>{isDocument ? t('upload.documentLabel') : t('upload.codeLabel')}</Text>
+          <div className="knowledge-upload__field-header">
+            <Text strong>{isDocument ? t('upload.documentLabel') : t('upload.codeLabel')}</Text>
+            <Popover
+              title={t('upload.notesTitle')}
+              trigger={['hover', 'focus']}
+              placement="bottomLeft"
+              content={(
+                <div className="knowledge-upload__notes">
+                  <div>{t('upload.limits')}</div>
+                  <div>{t('upload.privacy')}</div>
+                </div>
+              )}
+            >
+              <Button
+                type="text"
+                size="small"
+                shape="circle"
+                className="knowledge-upload__field-icon"
+                icon={<ExclamationCircleOutlined />}
+                aria-label={t('upload.notesTitle')}
+              />
+            </Popover>
+          </div>
           <Text type="secondary" className="knowledge-upload__hint">
             {isDocument ? t('upload.documentHint') : t('upload.codeHint')}
           </Text>
           <Dragger
+            className={`knowledge-upload__dragger${compactDragger ? ' knowledge-upload__dragger--compact' : ''}`}
             accept={isDocument ? KNOWLEDGE_DOCUMENT_ACCEPT : KNOWLEDGE_REPOSITORY_ACCEPT}
             multiple={isDocument}
             maxCount={isDocument ? undefined : 1}
+            showUploadList={false}
             beforeUpload={handleBeforeUpload}
             fileList={fileList}
             onChange={handleChange}
           >
-            <p className="ant-upload-drag-icon">
-              <InboxOutlined />
+            {compactDragger ? null : (
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined />
+              </p>
+            )}
+            <p className="ant-upload-text">
+              {compactDragger ? t('upload.dropzoneMore') : t('upload.dropzoneTitle')}
             </p>
-            <p className="ant-upload-text">{t('upload.dropzoneTitle')}</p>
-            <p className="ant-upload-hint">{t('upload.dropzoneHint')}</p>
+            {compactDragger ? null : (
+              <p className="ant-upload-hint">{t('upload.dropzoneHint')}</p>
+            )}
           </Dragger>
+          {localError ? (
+            <Alert type="error" showIcon message={localError} closable onClose={() => setLocalError(null)} />
+          ) : null}
         </div>
 
-        {localError ? (
-          <Alert type="error" showIcon message={localError} closable onClose={() => setLocalError(null)} />
-        ) : null}
-
-        <Alert
-          type="info"
-          showIcon
-          message={t('upload.notesTitle')}
-          description={(
-            <div className="knowledge-upload__notes">
-              <div>{t('upload.limits')}</div>
-              <div>{t('upload.privacy')}</div>
+        <div className="knowledge-upload__files">
+          <div className="knowledge-upload__files-head">
+            <Text strong>{t('upload.filesTitle')}</Text>
+            {hasFiles ? (
+              <>
+                <Tag color="blue">{t('upload.selectedCount', { count: fileList.length })}</Tag>
+                <Button
+                  type="link"
+                  size="small"
+                  className="knowledge-upload__clear"
+                  disabled={submitting}
+                  onClick={handleClearFiles}
+                >
+                  {t('upload.clearSelected')}
+                </Button>
+              </>
+            ) : null}
+          </div>
+          {hasFiles ? (
+            <div className="knowledge-upload__file-list" role="list">
+              {fileList.map((item) => (
+                <div className="knowledge-upload__file-item" role="listitem" key={item.uid}>
+                  <PaperClipOutlined className="knowledge-upload__file-icon" />
+                  <span className="knowledge-upload__file-name" title={item.name}>
+                    {item.name}
+                  </span>
+                  <Button
+                    type="text"
+                    size="small"
+                    shape="circle"
+                    className="knowledge-upload__file-remove"
+                    icon={<DeleteOutlined />}
+                    disabled={submitting}
+                    aria-label={t('upload.removeFile', { name: item.name })}
+                    onClick={() => handleRemoveFile(item.uid)}
+                  />
+                </div>
+              ))}
             </div>
+          ) : (
+            <div className="knowledge-upload__files-empty">{t('upload.filesEmpty')}</div>
           )}
-        />
+        </div>
       </div>
     </ResponsiveModal>
   )
