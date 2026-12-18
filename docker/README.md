@@ -338,10 +338,10 @@ Compose 始终使用 `${VAR:-默认值}`，旧 `.env` 缺少这些键也能正�
 管理员登录后打开“系统设置”，可见“版本更新”卡片：
 - 显示当前版本，点击“检查更新”由后端请求 `https://github.com/<repo>/releases/latest` 并解析重定向 `Location` 得到最新版本（可用 `SMART_RESUME_UPDATE_WEB_BASE_URL` 覆盖，默认 `https://github.com`）；无需 Token；
 - 遇 GitHub 限流（429/403）时按 `Retry-After` / `x-ratelimit-reset` 记录恢复时间，期间不重复请求，直接返回已有缓存或提示稍后重试；
-- 发现新版本时展示版本号、更新时间、更新说明（纯文本）与 Release 链接；
-- 点击“更新”并二次确认后：
-  - **manual 模式**（默认）：展示可复制的 `./update.sh vX.Y.Z` 命令；
-  - **updater 模式**（存在 `update-state/updater.installed` 或设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`）：写入 `update-state/request.json`，界面轮询 `update-state/status.json` 显示进度与结果。
+- 检查结果以按钮右侧小图标展示（已是最新/发现新版本/检查失败），更新进度以当前版本右侧小图标展示；鼠标悬浮或键盘聚焦图标时弹框展示详情，发现新版本时弹框底部包含“更新”按钮，不再用内联 Alert 挤压下方表单；
+- 默认 Docker Compose 部署自带 `smart-resume-updater` sidecar：自动写入 `update-state/updater.installed`，点击“更新”并二次确认后界面写入 `update-state/request.json`，sidecar 启动独立作业容器执行 `updater/updater.sh --once`（复用 `update.sh` 的备份/拉取/切换/健康检查/回滚流程），界面轮询 `update-state/status.json` 显示进度与结果，无需手动脚本；
+- `manual` 兜底模式（设置 `SMART_RESUME_UPDATE_UPDATER_ENABLED=false` 或未启动 sidecar 且无 systemd updater 标记时）：展示可复制的 `./update.sh vX.Y.Z` 命令；
+- 从旧版本升级时，请同步最新 `docker-compose.yml` 与 `updater/`（含 `Dockerfile`、`sidecar-updater.sh`），再执行 `docker compose up -d`。
 
 后端相关接口（均需要登录，`check/request/status` 仅 admin）：`GET /api/system/update/version`、`GET /api/system/update/check?force=false`、`POST /api/system/update/request`、`GET /api/system/update/status`。
 
@@ -364,7 +364,16 @@ cd /path/to/smart-resume
 
 失败时自动回滚：恢复 `.env` 备份、必要时拉取旧版本镜像、`docker compose up -d --no-build` 启动旧版本并重建 nginx、等待健康，状态写为 `rolled_back`（不自动改动数据库）。
 
-### 主机侧 updater（systemd timer / cron）
+### 主机侧 updater（Docker Compose sidecar / 兜底 systemd timer 与 cron）
+
+默认 `docker compose up -d` 会启动 `updater` 服务（`smart-resume-updater`，镜像 `${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-updater:latest`）：
+
+- 挂载 `/var/run/docker.sock` 与 `./:/deploy`，启动时创建 `update-state/`、设置 `chmod 777` 并写入 `update-state/updater.installed`，使后端自动进入 `updater` 模式；
+- 每 2 秒轮询 `update-state/request.json`，检测到请求且无 `update.lock` 时启动独立一次性作业容器（同镜像、同 Docker socket、部署目录按**相同宿主机绝对路径**挂载、传入 `COMPOSE_PROJECT_NAME`），执行宿主 `updater/updater.sh --once`；
+- 作业容器独立于 sidecar，更新期间若 Compose 重建 sidecar 也不会中断更新；`update.sh` 的备份、拉取、切换、健康检查、失败回滚规则保持不变；
+- `updater` 镜像使用固定 `latest` 标签，发布工作流会构建 `linux/amd64` 与 `linux/arm64` 镜像并推送到 GHCR；更新过程只拉取 backend/frontend，不会重建 updater 自身。更新镜像工具链可执行 `docker compose pull updater && docker compose up -d updater`。
+
+不使用 Compose sidecar 时（例如直接运行后端源码，或希望关闭 Docker socket 权限），可使用 systemd timer 兜底：
 
 ```bash
 # 预览生成的 systemd unit（不做修改）

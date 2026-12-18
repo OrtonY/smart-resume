@@ -9,8 +9,9 @@
 | Build version info | `spring-boot-maven-plugin` `build-info` → `META-INF/build-info.properties` (version/buildTime/artifact) |
 | Backend update module | `com.smartresume.system` (`SystemUpdateController`, `SystemUpdateService`, `UpdateVersionProvider`, `UpdateVersionComparator`, `UpdateProperties`) |
 | Frontend card | `frontend/src/features/system/components/VersionUpdateCard.tsx` inside `WorkspaceSessionCard` (admin only) |
-| Image release | `.github/workflows/release-images.yml` (tags `v*` → GHCR multi-arch images) |
-| Host updater | `update.sh`, `updater/updater.sh`, `updater/install-systemd.sh` |
+| Image release | `.github/workflows/release-images.yml` (tags `v*` → GHCR multi-arch images, incl. `smart-resume-updater:latest`) |
+| Host updater | `update.sh`, `updater/updater.sh`, `updater/install-systemd.sh`, `updater/sidecar-updater.sh`, `updater/Dockerfile` |
+| Compose updater sidecar | `docker-compose.yml` service `updater` (`smart-resume-updater`, mounts `./:/deploy` + `/var/run/docker.sock`) |
 | State dir | `update-state/` (bind-mounted at `/app/update-state`; holds `request.json`, `status.json`, `updater.installed`; contents gitignored, `.gitkeep` tracked) |
 
 ## Backend APIs & config
@@ -38,9 +39,30 @@
 
 ## Frontend update card
 
-- `VersionUpdateCard` (admin System Settings): current version/build time, then a single horizontal row with the `检查更新` button on the left (`flexShrink: 0`) and the result/error area on its right (`flex: 1 1 0; minWidth: 0`); results never wrap below the button.
-- Single-line inline alerts (check error, up-to-date notice) use `INLINE_ALERT_STYLE = { padding: '4px 12px' }` so their 32px border height matches the default Ant Design button height. The multi-line available-update alert keeps natural height with release notes/link/`更新` button.
-- Manual command block, updater progress alert, status polling and confirmation modal behavior are unchanged.
+- `VersionUpdateCard` (admin System Settings) is fixed-height: two inline rows (current version row + check row). **Never render `Alert` blocks or other inline status text in this card** — they push the password form below down.
+- Current version row: version/build time + a small round `Button type="text" shape="circle"` status icon (only when status/error/manual command/requesting exists) on the right; `Popover` with `trigger={['hover', 'focus']}` shows update progress (state, target version, message, started/finished, pending/failure hints), request/status/version errors and manual fallback command (copyable) in `.version-update-popover`.
+- Check row: `检查更新` button + small round icon immediately to its right:
+  - update available → `ArrowUpOutlined` (`colorWarning`); Popover title `update.updateAvailable`, content has published time, release notes (scroll area `.version-update-popover__notes`, or `noReleaseNotes`), release link, and a primary `更新` button at the bottom (`handleUpdateClick` closes popover via controlled `checkPopoverOpen` before opening confirm modal);
+  - up to date → `CheckCircleOutlined` (`colorSuccess`);
+  - check error → `ExclamationCircleOutlined` (`colorError`); error toast remains but inline Alert is removed.
+- Icon buttons need `aria-label` from i18n (`update.statusIconLabel` / `update.resultIconLabel` or result title). Colors use `theme.useToken()` (`colorPrimary/colorSuccess/colorWarning/colorError`), never hardcoded hex.
+- Confirmation modal, poll interval 2s / 150 attempts, updater status states and i18n keys (`system.json` zh-CN/en-US) remain unchanged; new keys: `update.submitting`, `update.statusTitle`, `update.statusIconLabel`, `update.resultIconLabel`.
+- Layout verification: all states (idle, checking, up-to-date, update available, check error, update requested/in-progress/succeeded/failed/rolled_back, manual) keep the card row height unchanged and popovers fit narrow screens (`width: min(340px, 78vw)`).
+
+## Compose updater sidecar (default auto-update)
+
+- `docker-compose.yml` service `updater`: image `${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-updater:latest`, `build.context: ./updater`, `container_name: smart-resume-updater`, `restart: unless-stopped`, mounts `./:/deploy` and `/var/run/docker.sock:/var/run/docker.sock`; backend `depends_on.updater` (`condition: service_started`, `required: false`) and passes `SMART_RESUME_UPDATE_UPDATER_ENABLED` (empty default → marker mode).
+- Image `updater/Dockerfile`: `alpine:3.20` + `bash coreutils curl docker-cli docker-cli-compose findutils grep gzip sed`; copies `sidecar-updater.sh` to `/usr/local/bin`; entrypoint `/bin/bash /usr/local/bin/sidecar-updater.sh`. It uses a **fixed `latest` tag** (not `APP_VERSION`) so `docker compose up -d --no-build` in `update.sh` does not recreate the sidecar mid-update.
+- `updater/sidecar-updater.sh` contract:
+  - env overrides for tests: `SMART_RESUME_UPDATER_MOUNT_DIR` (default `/deploy`), `SMART_RESUME_UPDATER_DOCKER_SOCKET` (default `/var/run/docker.sock`), `SMART_RESUME_UPDATER_POLL_SECONDS` (default `2`).
+  - resolves `HOST_DEPLOY_DIR` from own container mount `Mounts[Destination=/deploy].Source`, `PROJECT_NAME` from own label `com.docker.compose.project` (fallback basename of host dir), `SELF_IMAGE` from template `{{.Image}}`; retries every 2s until docker socket + `/deploy/update.sh` + `/deploy/updater/updater.sh` are ready.
+  - each loop: `mkdir -p /deploy/update-state`, `chmod 777 update-state` (backend runs as non-root `spring`), `touch update-state/updater.installed` (mode 644) so backend `resolveMode()` = `updater`.
+  - if `update-state/request.json` exists and `update-state/update.lock` absent: launch one-off helper container via `docker run --rm --name smart-resume-updater-job-<ts>-<rand> --add-host host.docker.internal:host-gateway --entrypoint /bin/bash -v /var/run/docker.sock:/var/run/docker.sock -v "$HOST_DEPLOY_DIR:$HOST_DEPLOY_DIR" -w "$HOST_DEPLOY_DIR" -e COMPOSE_PROJECT_NAME="$PROJECT_NAME" -e SMART_RESUME_UPDATE_HEALTH_CHECK_HOST=host.docker.internal "$SELF_IMAGE" "$HOST_DEPLOY_DIR/updater/updater.sh" --once`.
+  - helper uses `--add-host host.docker.internal:host-gateway` (no `--network host` requirement, portable on Docker Desktop) and passes `SMART_RESUME_UPDATE_HEALTH_CHECK_HOST=host.docker.internal`; `update.sh` reads `SMART_RESUME_UPDATE_HEALTH_CHECK_HOST` (default `127.0.0.1`) for its `/actuator/health`, `/health`, `/api/system/bootstrap` and `/` curl checks, falling back to container health status when the host alias is unreachable. Helper uses the **same absolute host path** so all relative compose bind mounts and `.env` reads resolve identically to host-side `update.sh`, and `COMPOSE_PROJECT_NAME` preserves the original Compose project (never creates a new project/volumes).
+  - helper is independent of the sidecar (survives sidecar recreation) and writes/handles `request.json`/`status.json` via existing `updater/updater.sh`; non-zero helper exit sleeps 5s before retry.
+- Release workflow `.github/workflows/release-images.yml`: job `updater` builds `linux/amd64,linux/arm64` from `./updater` and pushes `ghcr.io/<owner>/smart-resume-updater:latest`; `release` needs `updater`, `backend`, `frontend`, `manifest`.
+- Upgrade note: existing deployments must sync latest `docker-compose.yml` + `updater/` then `docker compose up -d`; systemd/cron host updater remains a fallback for non-Compose/source runs.
+- Required checks: `bash -n updater/sidecar-updater.sh updater/updater.sh update.sh updater/install-systemd.sh`; `docker compose config` parses `updater` service and bind sources; mock-docker simulation verifies marker/state dir creation and helper invocation args (`--network host`, same path mount, `COMPOSE_PROJECT_NAME`).
 
 ## Host update safety rules (`update.sh`)
 
@@ -56,8 +78,9 @@
 
 ## Updater
 
-- `updater/updater.sh [--once] [--no-pull]`: if `update-state/request.json` exists and no lock, validate version, run `update.sh <version>`, clean `request.json`, append `backup/updater.log`; clears stale requests.
-- `updater/install-systemd.sh`: renders `smart-resume-updater.service` (`--once`, WorkingDirectory = deployment dir) + `.timer` (30s), writes `update-state/updater.installed`, `chmod 777 update-state` (backend container user is non-root), enables timer. Without systemd use cron: `* * * * * cd /path && ./updater/updater.sh --once >> backup/updater.log 2>&1`.
+- `updater/updater.sh [--once] [--no-pull]`: if `update-state/request.json` exists and no lock, validate version, run `update.sh <version>`, clean `request.json`, append `backup/updater.log`; clears stale requests. Reused unchanged by the Compose sidecar helper container.
+- `updater/sidecar-updater.sh`: Docker Compose sidecar loop that prepares state dir + `updater.installed` marker and delegates each request to a host-path-identical helper container running `updater/updater.sh --once` (see sidecar section above).
+- `updater/install-systemd.sh`: fallback for non-Compose/source deployments — renders `smart-resume-updater.service` (`--once`, WorkingDirectory = deployment dir) + `.timer` (30s), writes `update-state/updater.installed`, `chmod 777 update-state` (backend container user is non-root), enables timer. Without systemd use cron: `* * * * * cd /path && ./updater/updater.sh --once >> backup/updater.log 2>&1`.
 
 ## Wrong vs Correct
 

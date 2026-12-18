@@ -261,10 +261,11 @@ Prebuilt multi-architecture images are published to GitHub Container Registry (G
 
 **Check and update from the UI**
 
-- Administrators see a "Version Update" card in System Settings with the current version, a "Check for Updates" button, release notes and an "Update" button.
+- Administrators see a "Version Update" card in System Settings with the current version and a "Check for Updates" button. Check results appear as a small icon beside the button and update progress as a small icon beside the current version; hover or keyboard-focus the icon to open a popover with details (the popover includes an "Update" button when a new version is available). Nothing pushes the password form below down.
 - Update checks request `https://github.com/<repo>/releases/latest` and parse the redirect `Location` for the latest tag (override with `SMART_RESUME_UPDATE_WEB_BASE_URL`, default `https://github.com`; no token needed). When GitHub rate-limits the check (`Retry-After` / `x-ratelimit-reset`), the backend waits for the reset window, skips further requests and returns cached data or a friendly retry message.
-- In `manual` mode (the default when no host updater is installed), the Update button returns the command `./update.sh vX.Y.Z` to run on the server.
-- In `updater` mode (`update-state/updater.installed` marker file or `SMART_RESUME_UPDATE_UPDATER_ENABLED=true`), the UI writes `update-state/request.json`, the host updater runs the same script and the UI polls the update status.
+- Docker Compose deployments start an `updater` sidecar (`smart-resume-updater`) by default. It writes the `update-state/updater.installed` marker automatically; after you click "Update" and confirm, the UI writes `update-state/request.json` and the sidecar launches an isolated job container that runs `update.sh` to back up, pull images, switch versions, verify health and roll back on failure. No manual script execution is required; the UI polls `update-state/status.json` and shows progress in the status icon popover.
+- `manual` mode is only a fallback when the updater is disabled/unavailable (for example `SMART_RESUME_UPDATE_UPDATER_ENABLED=false` or running the backend from source). In that mode the status icon popover shows the copyable `./update.sh vX.Y.Z` command.
+- Existing Docker deployments upgrading to this version must sync the latest `docker-compose.yml` and `updater/` (including `Dockerfile` and `sidecar-updater.sh`), then run `docker compose up -d`. The updater image uses its own fixed `latest` tag (the release workflow publishes multi-arch images), so it is not recreated mid-update.
 
 **Run `update.sh` manually**
 
@@ -276,7 +277,11 @@ cd /path/to/smart-resume
 
 The script locks `update-state/update.lock`, records the current `APP_VERSION`, the database container ID and the PostgreSQL volume name/CreatedAt, then backs up `.env`, `docker-compose.yml`, `docker/nginx/` and a `pg_dump --clean --if-exists` dump to `backup/pre-<tag>-<timestamp>/` (the latest 5 backups are kept). It changes only the `APP_VERSION=` line in `.env`, runs `docker compose pull` unless `--no-pull` is given, runs `docker compose up -d --no-build` (never `down -v`), recreates nginx so its upstreams resolve to the new backend/frontend containers, then verifies the database, backend `/actuator/health`, nginx `/health`, the proxied `/api/system/bootstrap` endpoint and frontend `/`, checks that the database container ID and PostgreSQL volume name/CreatedAt are unchanged, and writes `update-state/status.json`. On failure it restores `.env`, starts the previous version, refreshes nginx, waits for health and writes `rolled_back`; database data is not rolled back automatically.
 
-**Host updater (systemd timer)**
+**Host updater (Docker Compose sidecar / systemd timer fallback)**
+
+Docker Compose deployments include the `smart-resume-updater` service configured in `docker-compose.yml`; it starts automatically with `docker compose up -d`. It mounts the Docker socket and the deployment directory, polls `update-state/request.json`, and launches a one-off job container with the same host path to run `updater/updater.sh --once`, which calls the same `update.sh` flow and cleans up the request.
+
+If you do not use the Compose sidecar (for example when running the backend from source, or when you want to avoid granting Docker socket access), use the host systemd timer as a fallback:
 
 ```bash
 sudo ./updater/install-systemd.sh --dry-run   # preview generated units
