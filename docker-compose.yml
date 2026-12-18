@@ -78,9 +78,23 @@ services:
       <<: *mineru-env
       MINERU_DEVICE_MODE: cuda
 
+  # 在线更新 sidecar：容器内自动执行宿主 update.sh，部署后无需手动安装 systemd updater
+  updater:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-updater:latest
+    build:
+      context: ./updater
+      dockerfile: Dockerfile
+    container_name: smart-resume-updater
+    restart: unless-stopped
+    volumes:
+      - ./:/deploy
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - smart-resume-network
+
   # Spring Boot 后端
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.7}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-backend:${APP_VERSION:-v1.3.8}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -103,6 +117,7 @@ services:
       SMART_RESUME_UPDATE_STATE_DIR: /app/update-state
       SMART_RESUME_UPDATE_GITHUB_REPO: ${UPDATE_GITHUB_REPO:-OrtonY/smart-resume}
       SMART_RESUME_UPDATE_WEB_BASE_URL: ${UPDATE_GITHUB_WEB_BASE_URL:-https://github.com}
+      SMART_RESUME_UPDATE_UPDATER_ENABLED: ${SMART_RESUME_UPDATE_UPDATER_ENABLED:-}
       JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1024m -XX:+UseG1GC}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
@@ -114,6 +129,9 @@ services:
     networks:
       - smart-resume-network
     depends_on:
+      updater:
+        condition: service_started
+        required: false
       database:
         condition: service_healthy
         required: false
@@ -132,7 +150,7 @@ services:
 
   # React 前端
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-frontend:${APP_VERSION:-v1.3.7}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/ortony/smart-resume-frontend:${APP_VERSION:-v1.3.8}
     build:
       context: ./frontend
       dockerfile: Dockerfile

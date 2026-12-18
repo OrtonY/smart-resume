@@ -98,3 +98,13 @@ export function getIndexModeHintKey(mode: KnowledgeIndexMode) {
       return 'indexModeHint.LEXICAL_ONLY'
   }
 }
+
+export function getKnowledgeJobDisplayKey(status: KnowledgeJobStatus) {
+  if (status === 'SUCCESS') {
+    return 'jobDisplay.SUCCESS'
+  }
+  if (status === 'FAILED') {
+    return 'jobDisplay.FAILED'
+  }
+  return 'jobDisplay.IN_PROGRESS'
+}

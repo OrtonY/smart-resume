@@ -30,6 +30,11 @@
     "LITE": "向量索引覆盖有限，其余内容通过关键词检索。",
     "LEXICAL_ONLY": "未启用 Embedding，当前仅使用关键词检索。"
   },
+  "jobDisplay": {
+    "IN_PROGRESS": "构建中",
+    "SUCCESS": "构建完成",
+    "FAILED": "构建失败"
+  },
   "jobType": {
     "INGEST_DOCUMENT": "文档入库",
     "INGEST_REPO": "代码入库",
@@ -68,8 +73,11 @@
     "reindexConfirmTitle": "重建这个知识库的索引？",
     "reindexConfirmDescription": "将重新切分并向量化已有内容，期间知识库暂不可用。",
     "reindexConfirmOk": "重建",
-    "reindexSuccess": "重建索引任务已提交",
+    "reindexSuccess": "已开始重新构建",
+    "buildComplete": "构建完成",
+    "buildFailed": "构建失败",
     "reindexFailed": "重建索引失败",
+    "jobFailedHint": "构建失败，请检查文件后重试",
     "delete": "删除",
     "deleteConfirmTitle": "删除知识库“{{name}}”？",
     "deleteConfirmDescription": "知识库及其上传的文件、分块和向量数据都会被永久删除，无法恢复。",
@@ -102,6 +110,12 @@
     "codeHint": "仅支持单个 .zip 文件。",
     "dropzoneTitle": "点击或拖拽文件到此处",
     "dropzoneHint": "选择完成后点击下方按钮上传",
+    "dropzoneMore": "点击或拖拽继续添加文档（可多选）",
+    "filesTitle": "待上传文件",
+    "filesEmpty": "暂未选择文件，点击或拖拽上方区域添加",
+    "selectedCount": "已选 {{count}} 个",
+    "clearSelected": "清空",
+    "removeFile": "移除 {{name}}",
     "limitsTitle": "上传限制",
     "limits": "压缩包 ≤ 300MB，解压后 ≤ 800MB，文件数 ≤ 20000，每个用户最多 20 个知识库。",
     "privacyTitle": "隐私提示",
