@@ -19,6 +19,7 @@ BACKUP_ROOT="backup"
 DEFAULT_APP_VERSION="v1.3.7"
 HEALTH_TIMEOUT_SECONDS="${UPDATE_HEALTH_TIMEOUT_SECONDS:-180}"
 HEALTH_POLL_INTERVAL_SECONDS=3
+HEALTH_CHECK_HOST="${SMART_RESUME_UPDATE_HEALTH_CHECK_HOST:-127.0.0.1}"
 KEEP_BACKUPS=5
 
 TAG=""
@@ -360,7 +361,7 @@ database_healthy() {
 
 backend_healthy() {
   local port="${BACKEND_PORT:-8080}"
-  local url="http://127.0.0.1:${port}/actuator/health"
+  local url="http://${HEALTH_CHECK_HOST}:${port}/actuator/health"
   local body cid status
   if command -v curl >/dev/null 2>&1; then
     body="$(curl --noproxy '*' -fsS --max-time 5 "${url}" 2>/dev/null || true)"
@@ -382,9 +383,9 @@ backend_healthy() {
 
 nginx_healthy() {
   local port="${NGINX_HTTP_PORT:-80}"
-  local url="http://127.0.0.1:${port}/health"
-  local api_url="http://127.0.0.1:${port}/api/system/bootstrap"
-  local root_url="http://127.0.0.1:${port}/"
+  local url="http://${HEALTH_CHECK_HOST}:${port}/health"
+  local api_url="http://${HEALTH_CHECK_HOST}:${port}/api/system/bootstrap"
+  local root_url="http://${HEALTH_CHECK_HOST}:${port}/"
   local body api_body root_code cid status
   if command -v curl >/dev/null 2>&1; then
     body="$(curl --noproxy '*' -fsS --max-time 5 "${url}" 2>/dev/null || true)"
