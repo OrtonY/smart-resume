@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/online-update.md", "reason": "更新模块后端与主机侧脚本/Compose 约定"}
+{"file": ".trellis/spec/guides/docker-deployment.md", "reason": "Docker 镜像与 Compose 架构约定"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "前端组件与 Popover 交互规范"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端质量与类型检查要求"}
