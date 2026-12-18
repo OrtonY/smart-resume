@@ -13,6 +13,7 @@ import {
   formatBytes,
   formatDateTime,
   getIndexModeHintKey,
+  getKnowledgeJobDisplayKey,
 } from '../utils'
 import { KnowledgeDocumentPreviewModal } from './KnowledgeDocumentPreviewModal'
 import { KnowledgeFileBrowserModal } from './KnowledgeFileBrowserModal'
@@ -33,6 +34,7 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
   const [previewDocument, setPreviewDocument] = useState<KnowledgeDocument | null>(null)
   const job = detail.latestJob
   const progress = job ? Math.max(0, Math.min(100, Math.round(job.progress))) : 0
+  const showJobFiles = Boolean(job && job.jobType !== 'REINDEX' && job.totalFiles > 0)
 
   const descriptionItems: DescriptionsProps['items'] = [
     {
@@ -84,20 +86,21 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
       label: t('detail.latestJobLabel'),
       children: job ? (
         <div className="knowledge-detail__job">
-          <Space size={6} wrap>
-            <Tag>{t(`jobType.${job.jobType}`)}</Tag>
-            <Tag color={KNOWLEDGE_JOB_STATUS_COLORS[job.status]}>{t(`jobStatus.${job.status}`)}</Tag>
-          </Space>
+          <Tag color={KNOWLEDGE_JOB_STATUS_COLORS[job.status]}>{t(getKnowledgeJobDisplayKey(job.status))}</Tag>
           <Progress
             percent={progress}
             size="small"
             status={job.status === 'FAILED' ? 'exception' : job.status === 'SUCCESS' ? 'success' : 'active'}
           />
           <Text type="secondary">{t('card.jobProgress', { percent: progress })}</Text>
-          <Text type="secondary">
-            {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
-          </Text>
-          {job.message ? <Text className="knowledge-card__message">{job.message}</Text> : null}
+          {showJobFiles && job ? (
+            <Text type="secondary">
+              {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
+            </Text>
+          ) : null}
+          {job.status === 'FAILED' ? (
+            <Text className="knowledge-card__message">{t('card.jobFailedHint')}</Text>
+          ) : null}
         </div>
       ) : (
         <Text type="secondary">{t('detail.noJob')}</Text>
@@ -139,83 +142,91 @@ export function KnowledgeBaseDetailModal({ open, detail, loading, onClose }: Kno
             items={descriptionItems}
           />
 
-          <div className="knowledge-detail__section-head">
-            <Title level={5} style={{ margin: '4px 0 0' }}>
-              {t('detail.filesTitle', { count: detail.files.length })}
-            </Title>
-            {detail.type === 'CODE' && detail.files.length > 0 ? (
-              <Button
-                size="small"
-                icon={<EyeOutlined />}
-                onClick={() => setFileBrowserState({ path: detail.files[0].path })}
-              >
-                {t('detail.browseFiles')}
-              </Button>
-            ) : null}
-          </div>
-          {detail.files.length === 0 ? (
-            <Text type="secondary">{t('detail.filesEmpty')}</Text>
-          ) : (
-            <ul className="knowledge-file-list">
-              {detail.files.map((file) => (
-                <li className="knowledge-file-item" key={file.path}>
-                  <div className="knowledge-file-item__head">
-                    <span className="knowledge-file-item__path">{file.path}</span>
-                    <Button
-                      type="link"
-                      size="small"
-                      icon={<EyeOutlined />}
-                      className="knowledge-file-item__view"
-                      onClick={() => setFileBrowserState({ path: file.path })}
-                    >
-                      {t('detail.viewFile')}
-                    </Button>
-                  </div>
-                  <div className="knowledge-file-item__meta">
-                    <Tag>{file.language || '-'}</Tag>
-                    <span>{formatBytes(file.sizeBytes)}</span>
-                    <span>{t('detail.fileLinesValue', { count: file.lineCount })}</span>
-                    {file.indexed
-                      ? <Tag color="success">{t('detail.fileIndexed')}</Tag>
-                      : <Tag>{t('detail.fileNotIndexed')}</Tag>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          {detail.type === 'CODE' ? (
+            <>
+              <div className="knowledge-detail__section-head">
+                <Title level={5} style={{ margin: '4px 0 0' }}>
+                  {t('detail.filesTitle', { count: detail.files.length })}
+                </Title>
+                {detail.files.length > 0 ? (
+                  <Button
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => setFileBrowserState({ path: detail.files[0].path })}
+                  >
+                    {t('detail.browseFiles')}
+                  </Button>
+                ) : null}
+              </div>
+              {detail.files.length === 0 ? (
+                <Text type="secondary">{t('detail.filesEmpty')}</Text>
+              ) : (
+                <ul className="knowledge-file-list">
+                  {detail.files.map((file) => (
+                    <li className="knowledge-file-item" key={file.path}>
+                      <div className="knowledge-file-item__head">
+                        <span className="knowledge-file-item__path">{file.path}</span>
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<EyeOutlined />}
+                          className="knowledge-file-item__view"
+                          onClick={() => setFileBrowserState({ path: file.path })}
+                        >
+                          {t('detail.viewFile')}
+                        </Button>
+                      </div>
+                      <div className="knowledge-file-item__meta">
+                        <Tag>{file.language || '-'}</Tag>
+                        <span>{formatBytes(file.sizeBytes)}</span>
+                        <span>{t('detail.fileLinesValue', { count: file.lineCount })}</span>
+                        {file.indexed
+                          ? <Tag color="success">{t('detail.fileIndexed')}</Tag>
+                          : <Tag>{t('detail.fileNotIndexed')}</Tag>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : null}
 
-          <Title level={5} style={{ margin: '4px 0 0' }}>
-            {t('detail.documentsTitle', { count: detail.documents.length })}
-          </Title>
-          {detail.documents.length === 0 ? (
-            <Text type="secondary">{t('detail.documentsEmpty')}</Text>
-          ) : (
-            <ul className="knowledge-document-list">
-              {detail.documents.map((document) => (
-                <li className="knowledge-document-item" key={document.id}>
-                  <div className="knowledge-document-item__head">
-                    <span className="knowledge-document-item__name">{document.filename}</span>
-                    <Space size={4} wrap>
-                      <Tag color={KNOWLEDGE_DOCUMENT_STATUS_COLORS[document.status]}>
-                        {t(`documentStatus.${document.status}`)}
-                      </Tag>
-                      <Button
-                        type="link"
-                        size="small"
-                        icon={<EyeOutlined />}
-                        onClick={() => setPreviewDocument(document)}
-                      >
-                        {t('detail.viewFile')}
-                      </Button>
-                    </Space>
-                  </div>
-                  {document.errorMessage ? (
-                    <Text type="danger" className="knowledge-document-item__error">{document.errorMessage}</Text>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          {detail.type === 'DOCUMENT' ? (
+            <>
+              <Title level={5} style={{ margin: '4px 0 0' }}>
+                {t('detail.documentsTitle', { count: detail.documents.length })}
+              </Title>
+              {detail.documents.length === 0 ? (
+                <Text type="secondary">{t('detail.documentsEmpty')}</Text>
+              ) : (
+                <ul className="knowledge-document-list">
+                  {detail.documents.map((document) => (
+                    <li className="knowledge-document-item" key={document.id}>
+                      <div className="knowledge-document-item__head">
+                        <span className="knowledge-document-item__name">{document.filename}</span>
+                        <Space size={4} wrap>
+                          <Tag color={KNOWLEDGE_DOCUMENT_STATUS_COLORS[document.status]}>
+                            {t(`documentStatus.${document.status}`)}
+                          </Tag>
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<EyeOutlined />}
+                            onClick={() => setPreviewDocument(document)}
+                          >
+                            {t('detail.viewFile')}
+                          </Button>
+                        </Space>
+                      </div>
+                      {document.errorMessage ? (
+                        <Text type="danger" className="knowledge-document-item__error">{document.errorMessage}</Text>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : null}
         </div>
       </Spin>
 

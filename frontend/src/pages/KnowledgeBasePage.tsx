@@ -35,6 +35,31 @@ export function KnowledgeBasePage() {
   const [reindexingId, setReindexingId] = useState<string | null>(null)
   const detailRequestRef = useRef(0)
   const detailIdRef = useRef<string | null>(null)
+  const reindexWatchRef = useRef<Map<string, string>>(new Map())
+
+  const notifyReindexCompletion = useCallback((items: KnowledgeBase[]) => {
+    const watched = reindexWatchRef.current
+    if (watched.size === 0) {
+      return
+    }
+    items.forEach((item) => {
+      const jobId = watched.get(item.id)
+      if (!jobId) {
+        return
+      }
+      const job = item.latestJob
+      if (!job || job.id !== jobId) {
+        return
+      }
+      if (job.status === 'SUCCESS') {
+        watched.delete(item.id)
+        void message.success(t('card.buildComplete'))
+      } else if (job.status === 'FAILED') {
+        watched.delete(item.id)
+        void message.error(t('card.buildFailed'))
+      }
+    })
+  }, [message, t])
 
   const loadBases = useCallback(async (silent = false) => {
     if (!silent) {
@@ -43,6 +68,7 @@ export function KnowledgeBasePage() {
     try {
       const items = await listKnowledgeBases()
       setBases(items)
+      notifyReindexCompletion(items)
       setLoadError(null)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : t('page.loadFailed')
@@ -57,7 +83,7 @@ export function KnowledgeBasePage() {
         setLoading(false)
       }
     }
-  }, [message, t])
+  }, [message, notifyReindexCompletion, t])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -94,6 +120,7 @@ export function KnowledgeBasePage() {
           return
         }
         setBases(items)
+        notifyReindexCompletion(items)
         if (detailItem && detailIdRef.current === detailItem.id) {
           setDetail(detailItem)
         }
@@ -112,7 +139,7 @@ export function KnowledgeBasePage() {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [processingKey])
+  }, [notifyReindexCompletion, processingKey])
 
   const openDetail = useCallback(async (base: KnowledgeBase) => {
     const requestId = detailRequestRef.current + 1
@@ -169,7 +196,8 @@ export function KnowledgeBasePage() {
   const handleReindex = useCallback(async (base: KnowledgeBase) => {
     setReindexingId(base.id)
     try {
-      await reindexKnowledgeBase(base.id)
+      const result = await reindexKnowledgeBase(base.id)
+      reindexWatchRef.current.set(base.id, result.jobId)
       void message.success(t('card.reindexSuccess'))
       await loadBases(true)
       if (detail && detail.id === base.id) {

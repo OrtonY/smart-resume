@@ -8,6 +8,7 @@ import {
   KNOWLEDGE_STATUS_COLORS,
   formatDateTime,
   getIndexModeHintKey,
+  getKnowledgeJobDisplayKey,
   isKnowledgeProcessing,
 } from '../utils'
 
@@ -57,6 +58,7 @@ export function KnowledgeBaseCard({
   const processing = isKnowledgeProcessing(base)
   const job = base.latestJob
   const progress = job ? Math.max(0, Math.min(100, Math.round(job.progress))) : 0
+  const showJobFiles = Boolean(job && job.jobType !== 'REINDEX' && job.totalFiles > 0)
   const processingHint = processing ? t('card.processingDisabled') : undefined
 
   return (
@@ -99,22 +101,21 @@ export function KnowledgeBaseCard({
         {job ? (
           <>
             <div className="knowledge-card__job-head">
-              <Space size={4} wrap>
-                <Tag>{t(`jobType.${job.jobType}`)}</Tag>
-                <Tag color={KNOWLEDGE_JOB_STATUS_COLORS[job.status]}>{t(`jobStatus.${job.status}`)}</Tag>
-              </Space>
-              <Text type="secondary" className="knowledge-card__job-files">
-                {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
-              </Text>
+              <Tag color={KNOWLEDGE_JOB_STATUS_COLORS[job.status]}>{t(getKnowledgeJobDisplayKey(job.status))}</Tag>
+              {showJobFiles && job ? (
+                <Text type="secondary" className="knowledge-card__job-files">
+                  {t('card.jobFiles', { processed: job.processedFiles, total: job.totalFiles })}
+                </Text>
+              ) : null}
             </div>
             <Progress
               percent={progress}
               size="small"
               status={job.status === 'FAILED' ? 'exception' : job.status === 'SUCCESS' ? 'success' : 'active'}
             />
-            {job.message ? (
-              <Text type="secondary" className="knowledge-card__message knowledge-card__message--clamped" title={job.message}>
-                {job.message}
+            {job.status === 'FAILED' ? (
+              <Text type="secondary" className="knowledge-card__message knowledge-card__message--clamped">
+                {t('card.jobFailedHint')}
               </Text>
             ) : null}
           </>

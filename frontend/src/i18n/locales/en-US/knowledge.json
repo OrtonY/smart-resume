@@ -30,6 +30,11 @@
     "LITE": "Vector indexing is limited; other content is retrieved by keywords.",
     "LEXICAL_ONLY": "Embedding is not configured; keyword retrieval is used instead."
   },
+  "jobDisplay": {
+    "IN_PROGRESS": "Building",
+    "SUCCESS": "Build completed",
+    "FAILED": "Build failed"
+  },
   "jobType": {
     "INGEST_DOCUMENT": "Document ingest",
     "INGEST_REPO": "Repository ingest",
@@ -68,8 +73,11 @@
     "reindexConfirmTitle": "Reindex this knowledge base?",
     "reindexConfirmDescription": "Existing content will be re-chunked and re-embedded. The knowledge base is unavailable in the meantime.",
     "reindexConfirmOk": "Reindex",
-    "reindexSuccess": "Reindex job submitted",
+    "reindexSuccess": "Rebuild started",
+    "buildComplete": "Build completed",
+    "buildFailed": "Build failed",
     "reindexFailed": "Failed to reindex",
+    "jobFailedHint": "Build failed. Please check the files and try again.",
     "delete": "Delete",
     "deleteConfirmTitle": "Delete knowledge base \"{{name}}\"?",
     "deleteConfirmDescription": "The knowledge base and all uploaded files, chunks, and vectors will be permanently deleted.",
@@ -102,6 +110,12 @@
     "codeHint": "Only a single .zip file is supported.",
     "dropzoneTitle": "Click or drag files here",
     "dropzoneHint": "After selecting files, click the button below to upload",
+    "dropzoneMore": "Click or drag to add more documents",
+    "filesTitle": "Files to upload",
+    "filesEmpty": "No files selected yet. Click or drag in the area above to add files.",
+    "selectedCount": "{{count}} selected",
+    "clearSelected": "Clear",
+    "removeFile": "Remove {{name}}",
     "limitsTitle": "Upload limits",
     "limits": "Archive ≤ 300MB, extracted ≤ 800MB, ≤ 20000 files, and at most 20 knowledge bases per user.",
     "privacyTitle": "Privacy notice",
