@@ -1,4 +1,14 @@
 {
+  "pdfFallback": {
+    "proof": "查看最终 PDF",
+    "save": "下载此 PDF",
+    "title": "高质量 PDF 暂不可用",
+    "detail": "浏览器打印可另存带文字层的 PDF。图像 PDF 可直接下载，文字不可选，颜色可能有差异。",
+    "cancel": "取消",
+    "image": "下载图像 PDF",
+    "print": "打印 / 另存 PDF",
+    "failed": "无法加载打印页。"
+  },
   "gallery": {
     "title": {
       "catalog": "模板目录",
@@ -131,6 +141,8 @@
     "classic": "经典专业",
     "twoColumn": "现代双栏",
     "minimal": "极简 ATS",
+    "date-rail": "日期轨道",
+    "project-case": "项目案例",
     "editorial": "编辑创意"
   },
   "theme": {

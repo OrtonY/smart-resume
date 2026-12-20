@@ -1,4 +1,20 @@
 {
+  "workLayout": {
+    "end": "靠右",
+    "center": "居中",
+    "start": "靠左",
+    "align": "文字对齐",
+    "module": "模块",
+    "title": "模块排版",
+    "scope": "应用于本简历全部工作经历",
+    "date": "日期位置",
+    "right": "标题行右侧",
+    "below": "下一行",
+    "inherit": "模板默认",
+    "bodyGap": "标题到正文（px）",
+    "entryGap": "条目之间（px）",
+    "reset": "重置本模块"
+  },
   "hero": {
     "tag": "Smart Resume",
     "title": "智慧简历",

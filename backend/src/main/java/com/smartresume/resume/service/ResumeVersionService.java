@@ -68,7 +68,8 @@ public class ResumeVersionService {
         ResumeEntity resume = resumeLookupService.requireResume(resumeId, userId);
         ResumeContentPayload content = resumeContentService.loadContent(resumeId, userId);
         ResumeLayoutPayload layout = resumeContentService.readLayoutOrDefault(resume.getLayoutJson());
-        return insertSnapshot(resume, content, layout, calculateSnapshotHash(resume, content, layout));
+        String template = captureTemplate(resume);
+        return insertSnapshot(resume, content, layout, template, calculateSnapshotHash(resume, content, layout, template));
     }
 
     @Transactional
@@ -77,12 +78,13 @@ public class ResumeVersionService {
         ResumeEntity resume = resumeLookupService.requireResume(resumeId, userId);
         ResumeContentPayload content = resumeContentService.loadContent(resumeId, userId);
         ResumeLayoutPayload layout = resumeContentService.readLayoutOrDefault(resume.getLayoutJson());
-        String currentHash = calculateSnapshotHash(resume, content, layout);
+        String template = captureTemplate(resume);
+        String currentHash = calculateSnapshotHash(resume, content, layout, template);
         ResumeVersionEntity latestSnapshot = latestSnapshot(resumeId, userId);
         if (latestSnapshot != null && Objects.equals(currentHash, latestSnapshot.getContentHash())) {
             return latestSnapshot;
         }
-        return insertSnapshot(resume, content, layout, currentHash);
+        return insertSnapshot(resume, content, layout, template, currentHash);
     }
 
     public ResumeDetailResponse getVersionSnapshot(String versionId) {
@@ -131,6 +133,7 @@ public class ResumeVersionService {
         ResumeLayoutPayload snapshotLayout = resumeContentService.readLayoutOrDefault(version.getLayoutJson());
         LocalDateTime now = LocalDateTime.now();
 
+        resume.setTemplateSnapshotJson(version.getTemplateSnapshotJson() == null ? "" : version.getTemplateSnapshotJson());
         resume.setTitle(version.getTitle());
         resume.setTemplateKey(version.getTemplateKey());
         resume.setLayoutJson(resumeContentService.toJson(snapshotLayout));
@@ -146,7 +149,9 @@ public class ResumeVersionService {
             snapshotLayout,
             resume.getUpdatedAt(),
             resume.getDeletedAt(),
-            templateCatalogService.resolveTemplateForUser(resume.getTemplateKey(), userId)
+            version.getTemplateSnapshotJson() == null || version.getTemplateSnapshotJson().isBlank()
+                ? templateCatalogService.resolveTemplateForUser(resume.getTemplateKey(), userId)
+                : templateCatalogService.readFrozenTemplate(version.getTemplateSnapshotJson())
         );
     }
 
@@ -176,6 +181,7 @@ public class ResumeVersionService {
         ResumeEntity resume,
         ResumeContentPayload content,
         ResumeLayoutPayload layout,
+        String template,
         String contentHash
     ) {
         ResumeVersionEntity version = new ResumeVersionEntity();
@@ -187,6 +193,7 @@ public class ResumeVersionService {
         version.setTemplateKey(resume.getTemplateKey());
         version.setContentJson(resumeContentService.toJson(content));
         version.setLayoutJson(resumeContentService.toJson(layout));
+        version.setTemplateSnapshotJson(template);
         version.setContentHash(contentHash);
         version.setDeleted(false);
         version.setDeletedAt(null);
@@ -242,7 +249,9 @@ public class ResumeVersionService {
             resumeContentService.readLayoutOrDefault(version.getLayoutJson()),
             version.getCreatedAt(),
             null,
-            templateCatalogService.resolveTemplateForUser(version.getTemplateKey(), userId)
+            version.getTemplateSnapshotJson() == null || version.getTemplateSnapshotJson().isBlank()
+                ? templateCatalogService.resolveTemplateForUser(version.getTemplateKey(), userId)
+                : templateCatalogService.readFrozenTemplate(version.getTemplateSnapshotJson())
         );
     }
 
@@ -281,7 +290,14 @@ public class ResumeVersionService {
             .toList();
     }
 
-    private String calculateSnapshotHash(ResumeEntity resume, ResumeContentPayload content, ResumeLayoutPayload layout) {
+    private String captureTemplate(ResumeEntity resume) {
+        String pinned = resume.getTemplateSnapshotJson();
+        if (pinned != null && !pinned.isBlank()) return pinned;
+        var template = templateCatalogService.resolveTemplateForUser(resume.getTemplateKey(), resume.getUserId());
+        return template == null ? null : objectMapper.writeValueAsString(template);
+    }
+
+    private String calculateSnapshotHash(ResumeEntity resume, ResumeContentPayload content, ResumeLayoutPayload layout, String template) {
         SnapshotHashPayload payload = new SnapshotHashPayload(
             resume.getTitle(),
             resume.getTemplateKey(),
@@ -290,6 +306,7 @@ public class ResumeVersionService {
         );
         try {
             String json = objectMapper.writeValueAsString(payload);
+            if (template != null) json += "\n" + template;
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(json.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {

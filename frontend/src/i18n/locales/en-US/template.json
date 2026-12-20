@@ -1,4 +1,14 @@
 {
+  "pdfFallback": {
+    "proof": "Preview final PDF",
+    "save": "Download this PDF",
+    "title": "High-quality PDF unavailable",
+    "detail": "Print from your browser to save a searchable PDF. Image PDF downloads directly with raster text and possible color differences.",
+    "cancel": "Cancel",
+    "image": "Download image PDF",
+    "print": "Print / Save PDF",
+    "failed": "Unable to load print view."
+  },
   "gallery": {
     "title": {
       "catalog": "Template Gallery",
@@ -131,6 +141,8 @@
     "classic": "Classic",
     "twoColumn": "Two-Column",
     "minimal": "Minimal ATS",
+    "date-rail": "Date rail",
+    "project-case": "Project casebook",
     "editorial": "Editorial"
   },
   "theme": {

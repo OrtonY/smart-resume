@@ -1,10 +1,15 @@
 package com.smartresume.resume.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import com.smartresume.template.dto.TemplateCatalogDtos.TemplateCatalogResponse;
 
 public final class ResumeDtos {
@@ -134,8 +139,29 @@ public final class ResumeDtos {
 
     public record ResumeLayoutPayload(
         List<@NotBlank(message = "{validation.resume.sectionKeyRequired}") String> sectionOrder,
-        List<@NotBlank(message = "{validation.resume.hiddenSectionKeyRequired}") String> hiddenSections
+        List<@NotBlank(message = "{validation.resume.hiddenSectionKeyRequired}") String> hiddenSections,
+        @Valid @JsonInclude(JsonInclude.Include.NON_NULL) WorkLayout workExperience,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<@Pattern(regexp = "personalInfo|summary|education|projectExperience|skills|honors|certificates") String, @NotNull @Valid WorkLayout> sectionRules
     ) {
+        public ResumeLayoutPayload(List<String> sectionOrder, List<String> hiddenSections, WorkLayout workExperience) {
+            this(sectionOrder, hiddenSections, workExperience, null);
+        }
+
+        public ResumeLayoutPayload(List<String> sectionOrder, List<String> hiddenSections) {
+            this(sectionOrder, hiddenSections, null, null);
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record WorkLayout(
+        @Pattern(regexp = "right|below") String datePosition,
+        @Min(0) @Max(32) Integer bodyGap,
+        @Min(0) @Max(32) Integer entryGap,
+        @Pattern(regexp = "start|center|end") String align
+    ) {
+        public WorkLayout(String datePosition, Integer bodyGap, Integer entryGap) {
+            this(datePosition, bodyGap, entryGap, null);
+        }
     }
 
     public record PersonalInfo(

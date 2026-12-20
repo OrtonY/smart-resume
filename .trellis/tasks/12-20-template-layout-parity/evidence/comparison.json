@@ -1,0 +1,117 @@
+{
+  "fallback.pdf": {
+    "pages": 3,
+    "sha256": "c4478dfdc9cc4d42745b1426b2e1cc922ad46789eea4f24ffc586c264777a51b",
+    "sample": [
+      {
+        "page": 1,
+        "width_height_pt": [
+          595.280029296875,
+          841.8900146484375
+        ],
+        "text_chars": 0,
+        "end_markers": [],
+        "preview_size": [
+          794,
+          1123
+        ],
+        "mean_abs_rgb": [
+          31.29,
+          35.09,
+          35.12
+        ]
+      },
+      {
+        "page": 2,
+        "width_height_pt": [
+          595.280029296875,
+          841.8900146484375
+        ],
+        "text_chars": 0,
+        "end_markers": [],
+        "preview_size": [
+          794,
+          1123
+        ],
+        "mean_abs_rgb": [
+          28.12,
+          35.02,
+          37.32
+        ]
+      },
+      {
+        "page": 3,
+        "width_height_pt": [
+          595.280029296875,
+          841.8900146484375
+        ],
+        "text_chars": 0,
+        "end_markers": []
+      }
+    ]
+  },
+  "print-harness.pdf": {
+    "pages": 3,
+    "sha256": "5873cbf37b2b46b79c6e092fcf251ce4c610576bd9df1ff0a9c71059ad01eb3d",
+    "sample": [
+      {
+        "page": 1,
+        "width_height_pt": [
+          595.9199829101562,
+          842.8800048828125
+        ],
+        "text_chars": 1054,
+        "end_markers": [
+          "段末01",
+          "段末02",
+          "段末03",
+          "段末04"
+        ],
+        "preview_size": [
+          794,
+          1123
+        ],
+        "mean_abs_rgb": [
+          9.16,
+          8.81,
+          7.72
+        ]
+      },
+      {
+        "page": 2,
+        "width_height_pt": [
+          595.9199829101562,
+          842.8800048828125
+        ],
+        "text_chars": 1002,
+        "end_markers": [
+          "段末05",
+          "段末06",
+          "段末07",
+          "段末08"
+        ],
+        "preview_size": [
+          794,
+          1123
+        ],
+        "mean_abs_rgb": [
+          9.37,
+          9.0,
+          7.91
+        ]
+      },
+      {
+        "page": 3,
+        "width_height_pt": [
+          595.9199829101562,
+          842.8800048828125
+        ],
+        "text_chars": 477,
+        "end_markers": [
+          "段末09",
+          "段末10"
+        ]
+      }
+    ]
+  }
+}

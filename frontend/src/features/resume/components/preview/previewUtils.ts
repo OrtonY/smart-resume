@@ -11,6 +11,7 @@ export function createPreviewModel(
   const { content } = resume;
 
   return {
+    layout: resume.layout,
     template,
     name: content.personalInfo.fullName || resume.title,
     headline: content.personalInfo.headline || t("preview.headlineFallback"),

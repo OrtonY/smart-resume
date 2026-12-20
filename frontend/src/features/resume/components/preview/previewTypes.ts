@@ -10,6 +10,7 @@ export interface TimelineEntry {
 }
 
 export interface PreviewModel {
+  layout: import("../../types").ResumeLayout;
   template: ResumeTemplateDefinition;
   name: string;
   headline: string;

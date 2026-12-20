@@ -33,7 +33,7 @@ import static com.mybatisflex.core.query.QueryMethods.lower;
 public class TemplateCatalogService {
 
     private static final String CATALOG_RESOURCE_PATH = "templates/catalog.json";
-    private static final Set<String> SUPPORTED_LAYOUTS = Set.of("classic", "two-column", "minimal", "editorial");
+    private static final Set<String> SUPPORTED_LAYOUTS = Set.of("classic", "two-column", "minimal", "editorial", "date-rail", "project-case");
 
     private final ResumeTemplateMapper resumeTemplateMapper;
     private final JsonMapper objectMapper;
@@ -105,35 +105,17 @@ public class TemplateCatalogService {
     @Transactional
     public List<TemplateCatalogResponse> restoreBuiltInTemplatesFromBackup() {
         CurrentUserContext.requireAdmin();
-        LocalDateTime now = LocalDateTime.now();
-        for (TemplateCatalogResponse template : loadBackupCatalog()) {
-            ResumeTemplateEntity entity = resumeTemplateMapper.selectOneById(template.key());
-            boolean isNewEntity = entity == null;
-            if (entity == null) {
-                entity = new ResumeTemplateEntity();
-                entity.setKey(template.key());
-                entity.setCreatedAt(now);
-            }
-
-            entity.setUserId(null);
-            entity.setBuiltIn(true);
-            entity.setDeleted(false);
-            entity.setDeletedAt(null);
-            applyEditableFields(entity, template.name(), template.summary(), template.category(), template.layout(), template.theme(), template.preview(), now);
-
-            if (isNewEntity) {
-                resumeTemplateMapper.insert(entity);
-            } else {
-                resumeTemplateMapper.update(entity);
-            }
-        }
-
+        restoreBuiltInTemplatesWithoutAuth();
         return loadAccessibleTemplateResponses(CurrentUserContext.requireUserId());
     }
 
     public TemplateCatalogResponse validateCurrentUserTemplateAccess(String templateKey) {
         return resolveAccessibleTemplate(templateKey, CurrentUserContext.requireUserId())
             .orElseThrow(() -> AppException.of(HttpStatus.NOT_FOUND, "error.template.notFound"));
+    }
+
+    public TemplateCatalogResponse readFrozenTemplate(String json) {
+        return objectMapper.readValue(json, TemplateCatalogResponse.class);
     }
 
     public TemplateCatalogResponse resolveTemplateForUser(String templateKey, long userId) {
@@ -154,11 +136,17 @@ public class TemplateCatalogService {
     private void restoreBuiltInTemplatesWithoutAuth() {
         LocalDateTime now = LocalDateTime.now();
         for (TemplateCatalogResponse template : loadBackupCatalog()) {
-            ResumeTemplateEntity entity = resumeTemplateMapper.selectOneById(template.key());
+            String key = template.key();
+            ResumeTemplateEntity entity = resumeTemplateMapper.selectOneById(key);
+            // Older users could already own a key introduced by a newer catalog.
+            for (int suffix = 1; entity != null && !Boolean.TRUE.equals(entity.getBuiltIn()); suffix++) {
+                key = template.key() + "-builtin-" + suffix;
+                entity = resumeTemplateMapper.selectOneById(key);
+            }
             boolean isNewEntity = entity == null;
             if (entity == null) {
                 entity = new ResumeTemplateEntity();
-                entity.setKey(template.key());
+                entity.setKey(key);
                 entity.setCreatedAt(now);
             }
             entity.setUserId(null);

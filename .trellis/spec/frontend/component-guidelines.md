@@ -228,3 +228,8 @@ Without explicit overrides, a phone exports a "mobile-shaped" PDF (single-column
 <!-- Component-related mistakes your team has made -->
 
 (To be filled by the team)
+
+### 工作经历布局与 PDF 校样
+
+简历级覆盖位于 `layout.workExperience`。缺省键继承模板，零是有效间距；工作条目使用语义日期位置。隐藏测量树、屏幕预览、打印入口共享同一内容和规则。A4 切片组件已处理跨页折行，打印样式必须避免 Chromium 在切片窗口内再次处理孤行。测试时将实际导出 PDF 栅格化，与同一版本、语言和字体的逐页截图比较；图像 PDF 单独验证颜色和文本层提示。校样和下载使用同一个 Blob。
+纸面 data-layout-module 与键盘区段选择共用规则。清除单个模块时保留其他模块覆盖；历史简历优先使用与当前 key 匹配的 resolvedTemplate。Word 单独记录内容和实际分页。

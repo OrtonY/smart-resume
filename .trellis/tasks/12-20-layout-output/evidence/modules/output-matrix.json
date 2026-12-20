@@ -1,0 +1,495 @@
+{
+  "server": [
+    {
+      "size_pt": [
+        595.9199829101562,
+        842.8800048828125
+      ],
+      "text_chars": 473,
+      "mean_abs_rgb": [
+        3.4,
+        3.24,
+        2.88
+      ],
+      "anchor_shifts": [
+        {
+          "module": "personalInfo",
+          "text": "林示例",
+          "dx": -1,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "第01段·跨区域基础设施与可观测性工程中心",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "2021-01 - 2023-12",
+          "dx": -1,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "负责跨区域多语言数据处理与长文本排版验证，持续跟",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "示例大学",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "2010 - 2014",
+          "dx": 0,
+          "dy": -1
+        },
+        {
+          "module": "education",
+          "text": "教育正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "示例大学",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "2010 - 2014",
+          "dx": 0,
+          "dy": -1
+        },
+        {
+          "module": "education",
+          "text": "教育正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "summary",
+          "text": "中文长文本跨页校样",
+          "dx": -1,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "示例项目",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "2022 - 2024",
+          "dx": -1,
+          "dy": -1
+        },
+        {
+          "module": "projectExperience",
+          "text": "项目正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "示例项目",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "2022 - 2024",
+          "dx": -1,
+          "dy": -1
+        },
+        {
+          "module": "projectExperience",
+          "text": "项目正文。",
+          "dx": 0,
+          "dy": -1
+        },
+        {
+          "module": "skills",
+          "text": "Python · 熟练",
+          "dx": -1,
+          "dy": -1
+        }
+      ]
+    },
+    {
+      "size_pt": [
+        595.9199829101562,
+        842.8800048828125
+      ],
+      "text_chars": 60,
+      "mean_abs_rgb": [
+        0.48,
+        0.46,
+        0.41
+      ],
+      "anchor_shifts": [
+        {
+          "module": "honors",
+          "text": "创新奖",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "honors",
+          "text": "2019",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "honors",
+          "text": "获奖描述。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "certificates",
+          "text": "执业证书",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "certificates",
+          "text": "2020 · EX123",
+          "dx": 0,
+          "dy": 0
+        }
+      ]
+    }
+  ],
+  "fallback": [
+    {
+      "size_pt": [
+        595.280029296875,
+        841.8900146484375
+      ],
+      "text_chars": 0,
+      "mean_abs_rgb": [
+        0.01,
+        0.01,
+        0.0
+      ],
+      "anchor_shifts": [
+        {
+          "module": "personalInfo",
+          "text": "林示例",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "第01段·跨区域基础设施与可观测性工程中心",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "2021-01 - 2023-12",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "workExperience",
+          "text": "负责跨区域多语言数据处理与长文本排版验证，持续跟",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "示例大学",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "2010 - 2014",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "教育正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "示例大学",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "2010 - 2014",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "education",
+          "text": "教育正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "summary",
+          "text": "中文长文本跨页校样",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "示例项目",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "2022 - 2024",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "项目正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "示例项目",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "2022 - 2024",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "projectExperience",
+          "text": "项目正文。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "skills",
+          "text": "Python · 熟练",
+          "dx": 0,
+          "dy": 0
+        }
+      ]
+    },
+    {
+      "size_pt": [
+        595.280029296875,
+        841.8900146484375
+      ],
+      "text_chars": 0,
+      "mean_abs_rgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_shifts": [
+        {
+          "module": "honors",
+          "text": "创新奖",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "honors",
+          "text": "2019",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "honors",
+          "text": "获奖描述。",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "certificates",
+          "text": "执业证书",
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "module": "certificates",
+          "text": "2020 · EX123",
+          "dx": 0,
+          "dy": 0
+        }
+      ]
+    }
+  ],
+  "chrome-print": [
+    {
+      "size_pt": [
+        595.9199829101562,
+        842.8800048828125
+      ],
+      "text_chars": 473,
+      "mean_abs_rgb": [
+        3.4,
+        3.24,
+        2.88
+      ]
+    },
+    {
+      "size_pt": [
+        595.9199829101562,
+        842.8800048828125
+      ],
+      "text_chars": 60,
+      "mean_abs_rgb": [
+        0.48,
+        0.46,
+        0.41
+      ]
+    }
+  ],
+  "windows-print": [
+    {
+      "size_pt": [
+        595.3200073242188,
+        841.9200439453125
+      ],
+      "text_chars": 0,
+      "mean_abs_rgb": [
+        3.04,
+        2.87,
+        2.71
+      ]
+    },
+    {
+      "size_pt": [
+        595.3200073242188,
+        841.9200439453125
+      ],
+      "text_chars": 0,
+      "mean_abs_rgb": [
+        0.49,
+        0.46,
+        0.42
+      ]
+    }
+  ],
+  "server.word": [
+    {
+      "size_pt": [
+        595.3200073242188,
+        841.9199829101562
+      ],
+      "text_chars": 424,
+      "mean_abs_rgb": [
+        43.03,
+        36.44,
+        23.25
+      ]
+    },
+    {
+      "size_pt": [
+        595.3200073242188,
+        841.9199829101562
+      ],
+      "text_chars": 113,
+      "mean_abs_rgb": [
+        2.58,
+        2.5,
+        2.33
+      ]
+    }
+  ],
+  "docx_spacing": [
+    {
+      "text": "硕士 · 计算机",
+      "after_twips": "60"
+    },
+    {
+      "text": "2010 – 2014",
+      "after_twips": "255"
+    },
+    {
+      "text": "硕士 · 计算机",
+      "after_twips": "60"
+    },
+    {
+      "text": "2010 – 2014",
+      "after_twips": "255"
+    },
+    {
+      "text": "示例项目2022 – 2024",
+      "after_twips": "70"
+    },
+    {
+      "text": "架构师",
+      "after_twips": "30"
+    },
+    {
+      "text": "示例项目2022 – 2024",
+      "after_twips": "70"
+    },
+    {
+      "text": "架构师",
+      "after_twips": "30"
+    }
+  ],
+  "ink_before": {
+    "pages": 4,
+    "descriptions": 10,
+    "markers": [
+      [],
+      [
+        "01",
+        "02",
+        "03",
+        "04"
+      ],
+      [
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      [
+        "09",
+        "10"
+      ]
+    ]
+  },
+  "ink_after": {
+    "pages": 3,
+    "descriptions": 10,
+    "markers": [
+      [
+        "01",
+        "02",
+        "03"
+      ],
+      [
+        "04",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09"
+      ],
+      [
+        "10"
+      ]
+    ]
+  }
+}

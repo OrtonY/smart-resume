@@ -138,6 +138,7 @@ public class ResumeService {
         copy.setUserId(userId);
         copy.setTitle(request.title());
         copy.setTemplateKey(source.getTemplateKey());
+        copy.setTemplateSnapshotJson(source.getTemplateSnapshotJson());
         copy.setLayoutJson(resumeContentService.toJson(resumeContentService.readLayoutOrDefault(source.getLayoutJson())));
         copy.setDeleted(false);
         copy.setCreatedAt(now);
@@ -152,7 +153,11 @@ public class ResumeService {
     public ResumeDetailResponse updateResume(String resumeId, ResumeUpdateRequest request) {
         long userId = CurrentUserContext.requireUserId();
         ResumeEntity resume = resumeLookupService.requireActiveResume(resumeId, userId);
-        templateCatalogService.validateCurrentUserTemplateAccess(request.templateKey());
+        if (!request.templateKey().equals(resume.getTemplateKey()) || resume.getTemplateSnapshotJson() == null || resume.getTemplateSnapshotJson().isBlank()) {
+            templateCatalogService.validateCurrentUserTemplateAccess(request.templateKey());
+            // Flex skips null properties on update. Empty explicitly releases a restored definition.
+            if (resume.getTemplateSnapshotJson() != null) resume.setTemplateSnapshotJson("");
+        }
         LocalDateTime now = LocalDateTime.now();
         resume.setTitle(request.title());
         resume.setTemplateKey(request.templateKey());
@@ -243,7 +248,8 @@ public class ResumeService {
     }
 
     private ResumeDetailResponse toDetail(ResumeEntity resume, ResumeContentPayload content) {
-        TemplateCatalogResponse resolvedTemplate = templateCatalogService.resolveTemplateForUser(
+        TemplateCatalogResponse resolvedTemplate = resume.getTemplateSnapshotJson() != null && !resume.getTemplateSnapshotJson().isBlank()
+            ? templateCatalogService.readFrozenTemplate(resume.getTemplateSnapshotJson()) : templateCatalogService.resolveTemplateForUser(
             resume.getTemplateKey(),
             resume.getUserId()
         );

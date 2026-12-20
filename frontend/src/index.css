@@ -1,3 +1,5 @@
+@import '@fontsource-variable/noto-sans-sc';
+
 :root {
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   color: #14213d;
@@ -6316,4 +6318,55 @@ html.resume-export-document .resume-preview-paper--page:last-child {
   .knowledge-card__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+[data-entry-date="below"] .resume-template__entry-topline {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+[data-entry-date="right"] .resume-template__entry-topline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 3px;
+}
+[data-entry-date="right"] .resume-template__entry-head { flex: 1 1 12em; min-width: 0; }
+[data-entry-date="right"] .resume-template__entry-meta,
+[data-entry-date="below"] .resume-template__entry-meta { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.work-layout-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 10px; }
+.work-layout-controls label { display: grid; gap: 3px; }
+.work-layout-controls input { width: 6em; }
+.work-layout-editing [data-layout-module]:hover { cursor: pointer; outline: 1px dashed currentColor; }
+
+.preview--date-rail [data-work-layout="default"] .resume-template__entry {
+  grid-template-columns: minmax(6em, 23%) minmax(0, 1fr);
+  column-gap: 14px;
+}
+.preview--date-rail [data-work-layout="default"] .resume-template__entry-topline { display: contents; }
+.preview--date-rail [data-work-layout="default"] .resume-template__entry-meta { grid-area: 1 / 1; white-space: normal; }
+.preview--date-rail [data-work-layout="default"] .resume-template__entry-head,
+.preview--date-rail [data-work-layout="default"] .resume-template__paragraph { grid-column: 2; border-inline-start: 2px solid var(--template-accent); padding-inline-start: 12px; }
+.resume-case-projects { padding: 18px; background: var(--template-panel-background); border-top: 3px solid var(--template-accent); }
+.resume-template--case { display: grid; gap: 20px; }
+.template-card__sheet--date-rail .template-card__layout { border-inline-start: 5px solid var(--template-accent); padding-inline-start: 4px; }
+.template-card__sheet--project-case .template-card__layout--primary { padding: 5px; background: var(--template-panel-background); }
+
+/* The A4 component already chooses line breaks. Prevent Chromium print layout
+   from moving a widow out of a clipped continuation window a second time. */
+@media print {
+  html.resume-export-document .resume-preview { orphans: 1; widows: 1; }
+  html.resume-export-document .resume-preview-pages { display: block; }
+  html.resume-export-document .resume-preview-paper--page { break-inside: avoid; }
+}
+
+[data-entry-date="below"] .resume-template__entry-meta { text-align: start; }
+[data-entry-date="right"] .resume-template__entry-head,
+[data-entry-date="below"] .resume-template__entry-head,
+.preview--date-rail .resume-template__entry,
+.preview--project-case .resume-template__entry { overflow-wrap: anywhere; }
+
+.preview--date-rail, .preview--project-case,
+.preview--date-rail .resume-template__identity h1,
+.preview--project-case .resume-template__identity h1 {
+  font-family: 'Noto Sans SC Variable', sans-serif;
 }

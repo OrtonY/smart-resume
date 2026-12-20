@@ -1,4 +1,20 @@
 {
+  "workLayout": {
+    "end": "End",
+    "center": "Center",
+    "start": "Start",
+    "align": "Text alignment",
+    "module": "Section",
+    "title": "Section layout",
+    "scope": "All work entries in this resume",
+    "date": "Dates",
+    "right": "Right of heading",
+    "below": "Next line",
+    "inherit": "Template default",
+    "bodyGap": "Heading to body (px)",
+    "entryGap": "Between entries (px)",
+    "reset": "Reset section"
+  },
   "hero": {
     "tag": "Smart Resume",
     "title": "Smart Resume",

@@ -1,0 +1,41 @@
+{
+  "chromium": "159.0.8154.112",
+  "viewport": [
+    1440,
+    1000
+  ],
+  "device_pixel_ratio": 1,
+  "editor_pages": 3,
+  "fonts": {
+    "date": [
+      {
+        "familyName": "Segoe UI Semibold",
+        "postScriptName": "SegoeUI-Semibold",
+        "isCustomFont": false,
+        "glyphCount": 17
+      }
+    ],
+    "body": [
+      {
+        "familyName": "Noto Sans SC",
+        "postScriptName": "Noto-Sans-SC",
+        "isCustomFont": false,
+        "glyphCount": 182
+      },
+      {
+        "familyName": "Segoe UI",
+        "postScriptName": "SegoeUI",
+        "isCustomFont": false,
+        "glyphCount": 2
+      }
+    ],
+    "name": [
+      {
+        "familyName": "Noto Sans SC",
+        "postScriptName": "Noto-Sans-SC-Bold",
+        "isCustomFont": false,
+        "glyphCount": 3
+      }
+    ]
+  }
+}

@@ -9,6 +9,11 @@ export async function downloadServerExport(
   title: string,
   extension: ExportFileExtension,
 ) {
+  const blob = await fetchServerExport(path, headers)
+  downloadBlob(blob, createExportFilename(title, extension))
+}
+
+export async function fetchServerExport(path: string, headers: Record<string, string>) {
   const response = await fetch(`${API_BASE_URL}${path}`, { headers })
 
   if (!response.ok) {
@@ -23,6 +28,5 @@ export async function downloadServerExport(
     throw new Error(serverMessage ?? i18n.t('errors.requestFailed', { ns: 'common' }))
   }
 
-  const blob = await response.blob()
-  downloadBlob(blob, createExportFilename(title, extension))
+  return response.blob()
 }

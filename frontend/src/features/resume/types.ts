@@ -81,7 +81,18 @@ export type ResumeSectionKey = (typeof RESUME_SECTION_KEYS)[number]
 
 export const DEFAULT_RESUME_SECTION_ORDER: ResumeSectionKey[] = [...RESUME_SECTION_KEYS]
 
+export interface WorkLayout {
+  datePosition?: 'right' | 'below'
+  bodyGap?: number
+  entryGap?: number
+  align?: 'start' | 'center' | 'end'
+}
+
+export type LayoutModule = ResumeSectionKey | 'personalInfo'
+
 export interface ResumeLayout {
+  sectionRules?: Partial<Record<Exclude<LayoutModule, 'workExperience'>, WorkLayout>>
+  workExperience?: WorkLayout
   sectionOrder: ResumeSectionKey[]
   hiddenSections: ResumeSectionKey[]
 }
@@ -216,10 +227,30 @@ export function normalizeResumeLayout(layout?: Partial<ResumeLayout> | null): Re
     ? layout.hiddenSections.filter(isResumeSectionKey).filter((key, index, current) => current.indexOf(key) === index)
     : []
 
+  const workExperience = normalizeRule(layout?.workExperience)
+  const sectionRules: ResumeLayout['sectionRules'] = {}
+  for (const key of ['personalInfo', ...RESUME_SECTION_KEYS] as const) {
+    if (key === 'workExperience') continue
+    const rule = normalizeRule(layout?.sectionRules?.[key])
+    if (rule) sectionRules[key] = rule
+  }
   return {
+    ...(workExperience ? { workExperience } : {}),
+    ...(Object.keys(sectionRules).length ? { sectionRules } : {}),
     sectionOrder,
     hiddenSections,
   }
+}
+
+function normalizeRule(work?: WorkLayout) {
+  const rules: WorkLayout = {}
+  if (work?.datePosition === 'right' || work?.datePosition === 'below') rules.datePosition = work.datePosition
+  for (const key of ['bodyGap', 'entryGap'] as const) {
+    const gap = work?.[key]
+    if (typeof gap === 'number' && Number.isInteger(gap) && gap >= 0 && gap <= 32) rules[key] = gap
+  }
+  if (work?.align && ['start','center','end'].includes(work.align)) rules.align = work.align
+  return Object.keys(rules).length ? rules : undefined
 }
 
 export function normalizeResumeSectionOrder(sectionOrder: ResumeSectionKey[]) {

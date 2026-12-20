@@ -204,3 +204,10 @@ UPDATE resumes SET user_id = 1 WHERE user_id IS NULL;
 ALTER TABLE resumes ALTER COLUMN user_id SET NOT NULL;
 ```
 No runtime default — service code must explicitly provide user_id or the insert fails.
+
+### 简历布局与模板升级
+
+`ResumeLayoutPayload.workExperience` 使用可选的日期位置、标题组至正文间距和条目间距，间距单位为 CSS px。缺省属性在序列化时省略，回读旧版本不改写历史哈希。简历与快照继续通过现有 layout_json 存取。新增内置模板需要同时覆盖空库初始化和已有目录升级；同名私人模板应保留原 key，给内置模板分配可用别名。
+V34 新快照将服务端解析的模板定义纳入哈希，恢复与复制保留定义，切换模板须校验权限再解除固定。缺少定义的既有快照继续按 key 解析。sectionRules 存储非工作区段的覆盖；工作经历沿用原属性。
+
+验证模板升级时，以应用实际解析的 datasource 在只读事务中检查 Flyway 历史，并核对 V34 的 resumes.template_snapshot_json 与 resume_versions.template_snapshot_json 两列。验收保存新版本后更改或删除私有模板，恢复该版本应保留已冻结的定义；旧版本的 NULL 字段按原 key 解析，读取时不补写历史。索引迁移遇到非法指令时，先在独立恢复库验证与实际 CPU 兼容的扩展构建。

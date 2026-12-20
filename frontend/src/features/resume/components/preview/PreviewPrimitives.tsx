@@ -1,12 +1,13 @@
+import type { WorkLayout, ResumeSectionKey } from "../../types";
 import type { ReactNode } from "react";
 import { InlineMarkdown } from "./InlineMarkdown";
 import type { PreviewModel, TimelineEntry } from "./previewTypes";
 
 export function IdentityBlock({ model }: { model: PreviewModel }) {
   return (
-    <div className="resume-template__identity">
+    <div data-layout-module="personalInfo" style={{ textAlign: model.layout?.sectionRules?.personalInfo?.align }} className="resume-template__identity">
       <h1>{model.name}</h1>
-      <p>{model.headline}</p>
+      <p style={{ marginTop: model.layout?.sectionRules?.personalInfo?.bodyGap }}>{model.headline}</p>
     </div>
   );
 }
@@ -15,13 +16,13 @@ export function ResumeHeader({ model }: { model: PreviewModel }) {
   const avatarNode = <ProfileAvatar avatar={model.avatar} name={model.name} compact />;
 
   return (
-    <header className="resume-template__masthead resume-template__masthead--classic resume-template__masthead--compact">
+    <header data-layout-module="personalInfo" className="resume-template__masthead resume-template__masthead--classic resume-template__masthead--compact">
       <div className="resume-template__masthead-main resume-template__masthead-main--compact">
-        <div className="resume-template__identity resume-template__identity--compact">
+        <div data-layout-module="personalInfo" style={{ textAlign: model.layout?.sectionRules?.personalInfo?.align }} className="resume-template__identity resume-template__identity--compact">
           <h1>{model.name}</h1>
-          <p>{model.headline}</p>
+          <p style={{ marginTop: model.layout?.sectionRules?.personalInfo?.bodyGap }}>{model.headline}</p>
         </div>
-        <ContactList items={model.contact} inline />
+        <ContactList items={model.contact} rules={model.layout?.sectionRules?.personalInfo} inline />
       </div>
       <div className="resume-template__masthead-aside">{avatarNode}</div>
     </header>
@@ -49,6 +50,7 @@ export function ContactList({
   card = false,
   dense = false,
   hideLabels = false,
+  rules,
 }: {
   items: Array<{ label: string; value: string }>;
   stacked?: boolean;
@@ -56,13 +58,14 @@ export function ContactList({
   card?: boolean;
   dense?: boolean;
   hideLabels?: boolean;
+  rules?: WorkLayout;
 }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <ul
+    <ul data-layout-module="personalInfo" style={{ textAlign: rules?.align, justifyContent: rules?.align, gap: rules?.entryGap }}
       className={[
         "resume-template__contact-list",
         stacked ? "is-stacked" : "",
@@ -85,6 +88,8 @@ export function ContactList({
 }
 
 export function TimelineSection({
+  section,
+  rules,
   title,
   items,
   compact = false,
@@ -93,15 +98,17 @@ export function TimelineSection({
 }: {
   title: string;
   items: TimelineEntry[];
+  section: ResumeSectionKey;
+  rules?: import("../../types").WorkLayout;
   compact?: boolean;
   minimal?: boolean;
   inlineSubtitle?: boolean;
 }) {
   return (
-    <PreviewSection title={title} hidden={items.length === 0} compact={compact} minimal={minimal}>
-      <div className={`resume-template__timeline${compact ? " is-compact" : ""}`}>
+    <PreviewSection section={section} title={title} hidden={items.length === 0} compact={compact} minimal={minimal}>
+      <div data-entry-date={rules?.datePosition} data-work-layout={section === "workExperience" ? rules?.datePosition ?? "default" : undefined} style={{ gap: rules?.entryGap }} className={`resume-template__timeline${compact ? " is-compact" : ""}`}>
         {items.map((item, index) => (
-          <article className="resume-template__entry" key={`${title}-${index}-${item.title}`} data-preview-page-item-child>
+          <article style={{ gap: rules?.bodyGap }} className="resume-template__entry" key={`${title}-${index}-${item.title}`} data-preview-page-item-child>
             <div className="resume-template__entry-topline">
               <div className={`resume-template__entry-head${inlineSubtitle ? " is-inline-subtitle" : ""}`}>
                 <h3 data-preview-page-item-fragment>{item.title}</h3>
@@ -121,17 +128,19 @@ export function TimelineSection({
   );
 }
 
-export function SkillSection({ title, items, tone }: { title: string; items: string[]; tone: "soft" | "bold" | "plain" | "editorial" }) {
+export function SkillSection({ title, items, tone, section, rules }: { section: ResumeSectionKey; rules?: WorkLayout; title: string; items: string[]; tone: "soft" | "bold" | "plain" | "editorial" }) {
   if (tone === "plain") {
     return (
-      <PreviewSection title={title} hidden={items.length === 0}>
-        <p className="resume-template__inline-list">{items.join(" / ")}</p>
+      <PreviewSection section={section} rules={rules} title={title} hidden={items.length === 0}>
+        <p className="resume-template__inline-list">{rules?.entryGap === undefined ? items.join(" / ") : items.map((item, i) => (
+          <span key={i}>{i > 0 && <span aria-hidden="true" style={{ marginInline: rules.entryGap! / 2 }}>/</span>}{item}</span>
+        ))}</p>
       </PreviewSection>
     );
   }
 
   return (
-    <PreviewSection title={title} hidden={items.length === 0}>
+    <PreviewSection section={section} rules={rules} title={title} hidden={items.length === 0}>
       <div className={`resume-template__skill-cloud resume-template__skill-cloud--${tone}`}>
         {items.map((item, index) => (
           <span key={`${item}-${index}`}>{item}</span>
@@ -142,6 +151,8 @@ export function SkillSection({ title, items, tone }: { title: string; items: str
 }
 
 export function PreviewSection({
+  section,
+  rules,
   title,
   hidden,
   compact = false,
@@ -152,6 +163,8 @@ export function PreviewSection({
   hidden: boolean;
   compact?: boolean;
   minimal?: boolean;
+  section: ResumeSectionKey;
+  rules?: WorkLayout;
   children: ReactNode;
 }) {
   if (hidden) {
@@ -160,6 +173,8 @@ export function PreviewSection({
 
   return (
     <section
+      data-layout-module={section}
+      style={{ textAlign: rules?.align, gap: rules?.bodyGap }}
       data-preview-page-item="section"
       className={["resume-template__section", compact ? "is-compact" : "", minimal ? "is-minimal" : ""].filter(Boolean).join(" ")}
     >

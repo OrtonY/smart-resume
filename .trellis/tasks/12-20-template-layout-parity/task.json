@@ -1,0 +1,31 @@
+{
+  "id": "template-layout-parity",
+  "name": "template-layout-parity",
+  "title": "模板扩充、经历排版与导出一致性",
+  "description": "",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "codex",
+  "assignee": "codex",
+  "createdAt": "2026-12-20",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "OrtonY/template-layout-parity",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-20-layout-contract",
+    "12-20-layout-inspector",
+    "12-20-layout-catalog",
+    "12-20-layout-output"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

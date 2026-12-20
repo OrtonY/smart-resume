@@ -1,0 +1,1 @@
+16.6 V1 fixture migrated to nullable snapshot columns; legacy content intact.
