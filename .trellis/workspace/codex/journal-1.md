@@ -19,17 +19,17 @@ Archived the layout contract, editor, catalog, exports and their parent. Verifie
 
 ### Main Changes
 
-(Add details)
+Added two templates, section-level layout controls and frozen template definitions for versioned resumes. Public records include synthetic inputs, reproduction scripts and a sanitized acceptance summary.
 
 ### Git Commits
 
 | Hash | Message |
 |------|---------|
-| `7aa1965` | (see git log) |
+| `7aa1965` | feat: support section layouts, frozen templates and export parity |
 
 ### Testing
 
-- [OK] (Add test results)
+- Frontend lint and production build passed. Backend tests: 221 passed, 0 failed, 0 skipped.
 
 ### Status
 
@@ -37,4 +37,4 @@ Archived the layout contract, editor, catalog, exports and their parent. Verifie
 
 ### Next Steps
 
-- None - task complete
+- Review the develop PR. Historical customer-sample parity and physical mobile printing remain outside the verified coverage.
