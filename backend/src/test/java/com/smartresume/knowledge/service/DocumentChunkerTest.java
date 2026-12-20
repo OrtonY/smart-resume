@@ -63,4 +63,60 @@ class DocumentChunkerTest {
     void blankDocumentProducesNoChunks() {
         assertThat(chunker.chunk("doc-3", "empty.txt", "   \n\n ")).isEmpty();
     }
+
+    @Test
+    void fencedCodeBlocksDoNotCreateHeadingsOrSplitOnBlankLines() {
+        String markdown = """
+            # Guide
+
+            ## Example
+
+            ```bash
+            # not a heading
+            echo hi
+
+            echo bye
+            ```
+
+            After code.
+            """;
+
+        List<ChunkDraft> chunks = chunker.chunk("doc-fence", "guide.md", markdown);
+
+        assertThat(chunks).isNotEmpty();
+        assertThat(chunks).allSatisfy(chunk ->
+            assertThat(chunk.metadata().get("headingPath")).isEqualTo("Guide > Example"));
+        assertThat(chunks).anySatisfy(chunk -> {
+            assertThat(chunk.content()).contains("# not a heading");
+            assertThat(chunk.content()).contains("echo hi");
+            assertThat(chunk.content()).contains("echo bye");
+            assertThat(chunk.content()).contains("After code.");
+        });
+    }
+
+    @Test
+    void longBlockSplitsAtSentenceBoundary() {
+        StringBuilder prose = new StringBuilder();
+        for (int i = 1; i <= 120; i++) {
+            prose.append("这是第").append(i).append("句用于验证切分边界的完整句子。");
+        }
+
+        List<ChunkDraft> chunks = chunker.chunk("doc-sentence", "prose.md", "# 长文\n\n" + prose);
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allSatisfy(chunk -> {
+            assertThat(chunk.content().length()).isLessThan(1100);
+            assertThat(chunk.content().strip()).endsWith("。");
+        });
+    }
+
+    @Test
+    void longBlockWithoutPunctuationStillProducesBoundedChunks() {
+        String giant = "缓存设计与实现细节".repeat(300);
+
+        List<ChunkDraft> chunks = chunker.chunk("doc-no-punct", "giant.txt", giant);
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allSatisfy(chunk -> assertThat(chunk.content().length()).isLessThan(1100));
+    }
 }

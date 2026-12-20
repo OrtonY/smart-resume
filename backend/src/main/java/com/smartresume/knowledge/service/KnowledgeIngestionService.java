@@ -26,11 +26,14 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -175,10 +178,6 @@ public class KnowledgeIngestionService {
                 if (!Files.isDirectory(repoRoot)) {
                     throw AppException.of(HttpStatus.BAD_REQUEST, "error.knowledge.workspaceMissing");
                 }
-                KnowledgeChunkEntityTableDef ct = KnowledgeChunkEntityTableDef.KNOWLEDGE_CHUNK_ENTITY;
-                KnowledgeFileEntityTableDef ft = KnowledgeFileEntityTableDef.KNOWLEDGE_FILE_ENTITY;
-                chunkMapper.deleteByQuery(QueryWrapper.create().where(ct.KB_ID.eq(kbId)));
-                fileMapper.deleteByQuery(QueryWrapper.create().where(ft.KB_ID.eq(kbId)));
                 List<Path> files;
                 try (Stream<Path> walk = Files.walk(repoRoot)) {
                     files = walk.filter(Files::isRegularFile).sorted().toList();
@@ -275,34 +274,75 @@ public class KnowledgeIngestionService {
         try (Stream<Path> walk = Files.walk(repoRoot)) {
             paths = walk.filter(Files::isRegularFile).sorted().toList();
         }
+        if (paths.isEmpty()) {
+            throw AppException.of(HttpStatus.BAD_REQUEST, "error.knowledge.noIndexableFiles");
+        }
         int total = paths.size();
         int processed = 0;
         long totalBytes = 0;
         LocalDateTime now = LocalDateTime.now();
+        KnowledgeFileEntityTableDef ft = KnowledgeFileEntityTableDef.KNOWLEDGE_FILE_ENTITY;
+        Map<String, KnowledgeFileEntity> existingByPath = new HashMap<>();
+        for (KnowledgeFileEntity existing : fileMapper.selectListByQuery(
+            QueryWrapper.create().where(ft.KB_ID.eq(kbId))
+        )) {
+            existingByPath.put(existing.getPath(), existing);
+        }
+        Set<String> seenPaths = new HashSet<>();
         for (Path path : paths) {
             byte[] bytes = Files.readAllBytes(path);
             totalBytes += bytes.length;
             String relativePath = repoRoot.relativize(path).toString().replace('\\', '/');
+            seenPaths.add(relativePath);
+            KnowledgeFileEntity existing = existingByPath.get(relativePath);
+            String sha256 = sha256(bytes);
+            if (existing != null && sha256 != null && sha256.equals(existing.getSha256())) {
+                // Unchanged since the last index: keep its file row, chunks and vectors.
+                processed++;
+                jobService.updateProgress(jobId, 15 + (int) (40.0 * processed / Math.max(1, total)),
+                    processed, "Indexed " + relativePath);
+                continue;
+            }
             String text = new String(bytes, StandardCharsets.UTF_8);
             if (text.indexOf('\u0000') >= 0) {
+                if (existing != null) {
+                    deleteFileIndex(kbId, existing);
+                }
                 processed++;
+                jobService.updateProgress(jobId, 15 + (int) (40.0 * processed / Math.max(1, total)),
+                    processed, "Indexed " + relativePath);
                 continue;
             }
             String language = CodeLanguageRules.detectLanguage(relativePath);
             CodeChunker.CodeChunkResult result = codeChunker.chunk(relativePath, language, text);
             int lineCount = countLines(text);
-            KnowledgeFileEntity fileEntity = new KnowledgeFileEntity();
-            fileEntity.setKbId(kbId);
-            fileEntity.setUserId(userId);
-            fileEntity.setPath(relativePath);
-            fileEntity.setLanguage(language);
-            fileEntity.setSizeBytes((long) bytes.length);
-            fileEntity.setSha256(sha256(bytes));
-            fileEntity.setLineCount(lineCount);
-            fileEntity.setIsIndexed(!result.chunks().isEmpty());
-            fileEntity.setOutlineJson(result.outlineJson());
-            fileEntity.setUpdatedAt(now);
-            fileMapper.insert(fileEntity);
+            if (existing != null) {
+                KnowledgeChunkEntityTableDef ct = KnowledgeChunkEntityTableDef.KNOWLEDGE_CHUNK_ENTITY;
+                chunkMapper.deleteByQuery(
+                    QueryWrapper.create().where(ct.KB_ID.eq(kbId)).and(ct.SOURCE_REF.eq(relativePath))
+                );
+                existing.setLanguage(language);
+                existing.setSizeBytes((long) bytes.length);
+                existing.setSha256(sha256);
+                existing.setLineCount(lineCount);
+                existing.setIsIndexed(!result.chunks().isEmpty());
+                existing.setOutlineJson(result.outlineJson());
+                existing.setUpdatedAt(now);
+                fileMapper.update(existing, false);
+            } else {
+                KnowledgeFileEntity fileEntity = new KnowledgeFileEntity();
+                fileEntity.setKbId(kbId);
+                fileEntity.setUserId(userId);
+                fileEntity.setPath(relativePath);
+                fileEntity.setLanguage(language);
+                fileEntity.setSizeBytes((long) bytes.length);
+                fileEntity.setSha256(sha256);
+                fileEntity.setLineCount(lineCount);
+                fileEntity.setIsIndexed(!result.chunks().isEmpty());
+                fileEntity.setOutlineJson(result.outlineJson());
+                fileEntity.setUpdatedAt(now);
+                fileMapper.insert(fileEntity);
+            }
             for (ChunkDraft draft : result.chunks()) {
                 insertChunk(kbId, userId, "CODE", relativePath, draft, now);
             }
@@ -310,10 +350,30 @@ public class KnowledgeIngestionService {
             jobService.updateProgress(jobId, 15 + (int) (40.0 * processed / Math.max(1, total)),
                 processed, "Indexed " + relativePath);
         }
+        for (KnowledgeFileEntity existing : existingByPath.values()) {
+            if (!seenPaths.contains(existing.getPath())) {
+                deleteFileIndex(kbId, existing);
+            }
+        }
         if (processed == 0) {
             throw AppException.of(HttpStatus.BAD_REQUEST, "error.knowledge.noIndexableFiles");
         }
         return new RepoOutcome(processed, totalBytes, skippedFiles);
+    }
+
+    private void deleteFileIndex(String kbId, KnowledgeFileEntity file) {
+        KnowledgeChunkEntityTableDef ct = KnowledgeChunkEntityTableDef.KNOWLEDGE_CHUNK_ENTITY;
+        chunkMapper.deleteByQuery(
+            QueryWrapper.create().where(ct.KB_ID.eq(kbId)).and(ct.SOURCE_REF.eq(file.getPath()))
+        );
+        if (file.getId() != null) {
+            fileMapper.deleteById(file.getId());
+            return;
+        }
+        KnowledgeFileEntityTableDef ft = KnowledgeFileEntityTableDef.KNOWLEDGE_FILE_ENTITY;
+        fileMapper.deleteByQuery(
+            QueryWrapper.create().where(ft.KB_ID.eq(kbId)).and(ft.PATH.eq(file.getPath()))
+        );
     }
 
     private void insertChunk(
@@ -390,15 +450,26 @@ public class KnowledgeIngestionService {
         boolean eligibleForFullEmbedding
     ) {
         KnowledgeChunkEntityTableDef t = KnowledgeChunkEntityTableDef.KNOWLEDGE_CHUNK_ENTITY;
+        EmbeddingSettings settings = embeddingGateway.getSettings(userId);
+        boolean embeddingConfigured = settings != null && settings.configured();
+        if (embeddingConfigured) {
+            // Incremental reindex keeps unchanged chunks; vectors produced by another model
+            // are invalid in this vector space and must be re-embedded, not reused.
+            jdbcTemplate.update(
+                "UPDATE knowledge_chunks SET embedding = NULL, embedding_model = NULL "
+                    + "WHERE kb_id = ? AND embedding_model IS NOT NULL AND embedding_model <> ?",
+                kbId,
+                settings.modelName()
+            );
+        }
         List<KnowledgeChunkEntity> chunks = chunkMapper.selectListByQuery(
             QueryWrapper.create().where(t.KB_ID.eq(kbId)).orderBy(t.ID, true)
         );
         int total = chunks.size();
-        EmbeddingSettings settings = embeddingGateway.getSettings(userId);
         long alreadyEmbedded = chunks.stream()
             .filter(c -> c.getEmbeddingModel() != null && !c.getEmbeddingModel().isBlank())
             .count();
-        if (settings == null || !settings.configured()) {
+        if (!embeddingConfigured) {
             return new EmbeddingOutcome("LEXICAL_ONLY", null, null, false, false, null,
                 (int) alreadyEmbedded, total);
         }
