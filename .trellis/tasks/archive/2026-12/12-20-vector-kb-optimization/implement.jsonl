@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/knowledge-base-rag.md", "reason": "RAG 知识库现有多契约：向量列、检索融合、存量切分、重建索引与错误语义"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Flyway 迁移与 PostgreSQL/pgvector 约定"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "后端编码规范与测试要求"}
+{"file": ".trellis/tasks/12-20-vector-kb-optimization/research/vector-kb-best-practices.md", "reason": "本次向量知识库最佳实践调研与缺口审计，指导索引、检索与切分改造"}
