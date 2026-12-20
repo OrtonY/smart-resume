@@ -55,6 +55,9 @@ app:
     full-max-text-bytes: ${SMART_RESUME_KNOWLEDGE_FULL_MAX_TEXT_BYTES:31457280}
     embedding-batch-size: ${SMART_RESUME_KNOWLEDGE_EMBEDDING_BATCH_SIZE:16}
     max-chunks-per-kb: ${SMART_RESUME_KNOWLEDGE_MAX_CHUNKS_PER_KB:60000}
+    min-vector-similarity: ${SMART_RESUME_KNOWLEDGE_MIN_VECTOR_SIMILARITY:0.2}
+    max-hits-per-source: ${SMART_RESUME_KNOWLEDGE_MAX_HITS_PER_SOURCE:3}
+    vector-ef-search: ${SMART_RESUME_KNOWLEDGE_VECTOR_EF_SEARCH:80}
     mineru-base-url: ${SMART_RESUME_MINERU_BASE_URL:}
     mineru-backend: ${SMART_RESUME_MINERU_BACKEND:pipeline}
     mineru-timeout-seconds: ${SMART_RESUME_MINERU_TIMEOUT_SECONDS:300}

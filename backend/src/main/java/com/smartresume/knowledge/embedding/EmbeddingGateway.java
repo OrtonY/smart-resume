@@ -10,9 +10,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,10 +38,19 @@ public class EmbeddingGateway {
     private static final Logger log = LoggerFactory.getLogger(EmbeddingGateway.class);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(180);
+    private static final int QUERY_CACHE_MAX_ENTRIES = 128;
 
     private final AiConfigurationService aiConfigurationService;
     private final JsonMapper jsonMapper;
     private final HttpClient httpClient;
+    private final Map<QueryCacheKey, EmbeddingResult> queryCache = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<QueryCacheKey, EmbeddingResult> eldest) {
+                return size() > QUERY_CACHE_MAX_ENTRIES;
+            }
+        }
+    );
 
     public EmbeddingGateway(AiConfigurationService aiConfigurationService, JsonMapper jsonMapper) {
         this.aiConfigurationService = aiConfigurationService;
@@ -78,6 +89,32 @@ public class EmbeddingGateway {
             return embedWithOpenAi(settings, inputs);
         }
         throw new EmbeddingException("Unsupported embedding vendor: " + vendor);
+    }
+
+    /**
+     * Embeds a single search query, reusing a bounded LRU cache of successful query vectors.
+     * Retrieval calls this for every chat turn; repeated or retried questions should not pay
+     * another provider round-trip. Failed calls are never cached.
+     */
+    public EmbeddingResult embedQuery(EmbeddingSettings settings, String query) {
+        if (query == null || query.isBlank()) {
+            return new EmbeddingResult(List.of(), settings.modelName(), settings.dimensions() == null ? 0 : settings.dimensions());
+        }
+        String normalized = query.strip();
+        QueryCacheKey key = new QueryCacheKey(
+            trimToEmpty(settings.vendor()).toLowerCase(Locale.ROOT),
+            trimToEmpty(settings.baseUrl()),
+            trimToEmpty(settings.modelName()),
+            settings.dimensions(),
+            normalized
+        );
+        EmbeddingResult cached = queryCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        EmbeddingResult fresh = embed(settings, List.of(normalized));
+        queryCache.put(key, fresh);
+        return fresh;
     }
 
     private EmbeddingResult embedWithOllama(EmbeddingSettings settings, List<String> inputs) {
@@ -256,5 +293,14 @@ public class EmbeddingGateway {
     }
 
     private record IndexedVector(int index, float[] vector) {
+    }
+
+    private record QueryCacheKey(
+        String vendor,
+        String baseUrl,
+        String modelName,
+        Integer dimensions,
+        String query
+    ) {
     }
 }

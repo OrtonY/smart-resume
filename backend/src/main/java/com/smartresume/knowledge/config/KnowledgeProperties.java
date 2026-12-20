@@ -19,6 +19,9 @@ public class KnowledgeProperties {
     private long fullMaxTextBytes = 30L * 1024 * 1024;
     private int embeddingBatchSize = 16;
     private int maxChunksPerKb = 60000;
+    private double minVectorSimilarity = 0.2;
+    private int maxHitsPerSource = 3;
+    private int vectorEfSearch = 80;
     private String mineruBaseUrl = "";
     private String mineruBackend = "pipeline";
     private int mineruTimeoutSeconds = 300;
@@ -49,6 +52,12 @@ public class KnowledgeProperties {
     public void setEmbeddingBatchSize(int embeddingBatchSize) { this.embeddingBatchSize = embeddingBatchSize; }
     public int getMaxChunksPerKb() { return maxChunksPerKb; }
     public void setMaxChunksPerKb(int maxChunksPerKb) { this.maxChunksPerKb = maxChunksPerKb; }
+    public double getMinVectorSimilarity() { return minVectorSimilarity; }
+    public void setMinVectorSimilarity(double minVectorSimilarity) { this.minVectorSimilarity = minVectorSimilarity; }
+    public int getMaxHitsPerSource() { return maxHitsPerSource; }
+    public void setMaxHitsPerSource(int maxHitsPerSource) { this.maxHitsPerSource = maxHitsPerSource; }
+    public int getVectorEfSearch() { return vectorEfSearch; }
+    public void setVectorEfSearch(int vectorEfSearch) { this.vectorEfSearch = vectorEfSearch; }
     public String getMineruBaseUrl() { return mineruBaseUrl; }
     public void setMineruBaseUrl(String mineruBaseUrl) { this.mineruBaseUrl = mineruBaseUrl; }
     public String getMineruBackend() { return mineruBackend; }
