@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 94
-- **Last Active**: 2026-12-18
+- **Total Sessions**: 95
+- **Last Active**: 2026-12-20
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1121 | Active |
+| `journal-2.md` | ~1156 | Active |
 | `journal-1.md` | ~1980 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 95 | 2026-12-20 | 向量知识库最佳实践调研与 RAG 知识库优化 | `27b22dd`, `16c0bd2`, `8e1200c` | `feature/vector-kb-optimization` |
 | 94 | 2026-12-18 | 在线更新自动执行与知识库交互优化 | `eab8ec4`, `8a4ecb6`, `1f8a10d`, `9a91f88` | `feature/update-ux-upload` |
 | 93 | 2026-12-17 | 知识库与 AI 配置体验优化 | `86735f8`, `b180444`, `f0605a0` | `feature/knowledge-base-ux-polish` |
 | 92 | 2026-12-17 | RAG knowledge base MVP: wrap-up, archive and PR | `023ec66`, `2f4fffd`, `e8d1c8f`, `2c0b2ed`, `b6f2068` | `feature/rag-knowledge-base` |
