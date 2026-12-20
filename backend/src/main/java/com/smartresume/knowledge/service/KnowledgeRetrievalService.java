@@ -1,17 +1,19 @@
 package com.smartresume.knowledge.service;
 
 import com.smartresume.ai.dto.EmbeddingSettings;
+import com.smartresume.knowledge.config.KnowledgeProperties;
 import com.smartresume.knowledge.domain.KnowledgeBaseEntity;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSearchHit;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSearchRequest;
 import com.smartresume.knowledge.dto.KnowledgeDtos.KnowledgeSearchResponse;
 import com.smartresume.knowledge.embedding.EmbeddingGateway;
 import com.smartresume.knowledge.embedding.EmbeddingResult;
+import com.smartresume.knowledge.service.HybridHitRanker.Candidate;
+import com.smartresume.knowledge.service.HybridHitRanker.Ranked;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,8 +37,9 @@ public class KnowledgeRetrievalService {
     private static final Logger log = LoggerFactory.getLogger(KnowledgeRetrievalService.class);
     private static final int DEFAULT_TOP_K = 6;
     private static final int MAX_TOP_K = 20;
-    private static final int RRF_K = 60;
-    private static final double LEXICAL_WEIGHT = 0.8;
+    private static final int MIN_EF_SEARCH = 40;
+    private static final int MAX_EF_SEARCH = 1000;
+    private static final double EXACT_PHRASE_BOOST = 0.25;
     private static final Pattern QUERY_SPLIT = Pattern.compile("[\\s,，。.;；:：/\\\\|()（）\\[\\]{}<>?？!！\"“”'‘’、]+");
     private static final Pattern CJK = Pattern.compile("[\\u4e00-\\u9fff]");
 
@@ -41,17 +47,33 @@ public class KnowledgeRetrievalService {
     private final JsonMapper jsonMapper;
     private final KnowledgeBaseService knowledgeBaseService;
     private final EmbeddingGateway embeddingGateway;
+    private final KnowledgeProperties properties;
+    private final HybridHitRanker hybridRanker;
+    private final TransactionTemplate vectorTransaction;
+    private volatile HnswSettingsSupport hnswSettingsSupport;
 
     public KnowledgeRetrievalService(
         JdbcTemplate jdbcTemplate,
         JsonMapper jsonMapper,
         KnowledgeBaseService knowledgeBaseService,
-        EmbeddingGateway embeddingGateway
+        EmbeddingGateway embeddingGateway,
+        KnowledgeProperties properties,
+        PlatformTransactionManager transactionManager
     ) {
         this.jdbcTemplate = jdbcTemplate;
         this.jsonMapper = jsonMapper;
         this.knowledgeBaseService = knowledgeBaseService;
         this.embeddingGateway = embeddingGateway;
+        this.properties = properties;
+        this.hybridRanker = new HybridHitRanker(
+            HybridHitRanker.DEFAULT_RRF_K,
+            HybridHitRanker.DEFAULT_LEXICAL_WEIGHT_WITH_VECTOR,
+            properties.getMaxHitsPerSource()
+        );
+        this.vectorTransaction = new TransactionTemplate(transactionManager);
+        // SET LOCAL needs a transaction; REQUIRES_NEW keeps a failed vector attempt from
+        // aborting the caller's transaction or poisoning the lexical fallback.
+        this.vectorTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public KnowledgeSearchResponse searchForCurrentUser(KnowledgeSearchRequest request) {
@@ -84,61 +106,70 @@ public class KnowledgeRetrievalService {
         String normalizedQuery = query.strip();
         int candidateLimit = Math.min(60, Math.max(limit * 4, 16));
 
-        LinkedHashMap<Long, ScoredChunk> merged = new LinkedHashMap<>();
-        boolean vectorAttempted = false;
+        List<Candidate> vectorCandidates = List.of();
         EmbeddingSettings settings = embeddingGateway.getSettings(userId);
         if (settings != null && settings.configured()) {
             try {
-                EmbeddingResult queryEmbedding = embeddingGateway.embed(settings, List.of(normalizedQuery));
-                String vectorLiteral = EmbeddingGateway.toVectorLiteral(queryEmbedding.vectors().get(0));
-                List<ScoredChunk> vectorRows = vectorSearch(userId, ids, vectorLiteral, settings.modelName(), candidateLimit);
-                vectorAttempted = !vectorRows.isEmpty();
-                for (int i = 0; i < vectorRows.size(); i++) {
-                    ScoredChunk row = vectorRows.get(i);
-                    merge(merged, row, 1.0 / (RRF_K + i + 1));
+                EmbeddingResult queryEmbedding = embeddingGateway.embedQuery(settings, normalizedQuery);
+                List<float[]> vectors = queryEmbedding.vectors();
+                if (!vectors.isEmpty()) {
+                    String vectorLiteral = EmbeddingGateway.toVectorLiteral(vectors.get(0));
+                    List<Candidate> rawVectorRows = vectorSearch(
+                        userId, ids, vectorLiteral, settings.modelName(), queryEmbedding.dimensions(), candidateLimit
+                    );
+                    double minSimilarity = properties.getMinVectorSimilarity();
+                    vectorCandidates = rawVectorRows.stream()
+                        .filter(row -> Double.isFinite(row.similarity()) && row.similarity() >= minSimilarity)
+                        .toList();
                 }
             } catch (Exception e) {
                 log.warn("Vector search fallback to lexical only (userId={}): {}", userId, e.getMessage());
+                vectorCandidates = List.of();
             }
         }
 
-        List<ScoredChunk> lexicalRows = lexicalSearch(userId, ids, normalizedQuery, candidateLimit);
-        for (int i = 0; i < lexicalRows.size(); i++) {
-            ScoredChunk row = lexicalRows.get(i);
-            double weight = vectorAttempted ? LEXICAL_WEIGHT : 1.0;
-            merge(merged, row, weight / (RRF_K + i + 1));
-        }
-
-        return merged.values().stream()
-            .sorted(Comparator.comparingDouble(ScoredChunk::rrfScore).reversed()
-                .thenComparingLong(ScoredChunk::id))
-            .limit(limit)
-            .map(chunk -> toHit(chunk, kbNames.get(chunk.kbId())))
+        List<Candidate> lexicalCandidates = lexicalSearch(userId, ids, normalizedQuery, candidateLimit);
+        List<Ranked> ranked = hybridRanker.rank(vectorCandidates, lexicalCandidates, limit);
+        return ranked.stream()
+            .map(hit -> toHit(hit.candidate(), hit.score(), kbNames.get(hit.candidate().kbId())))
             .toList();
     }
 
-    private void merge(Map<Long, ScoredChunk> merged, ScoredChunk row, double contribution) {
-        ScoredChunk existing = merged.get(row.id());
-        if (existing == null) {
-            merged.put(row.id(), row.withScore(contribution));
-        } else {
-            merged.put(row.id(), existing.withScore(existing.rrfScore() + contribution));
-        }
+    /**
+     * Builds the vector query. For dimensions covered by the V32 partial HNSW indexes the
+     * column expression must match the index expression exactly and repeat the vector_dims
+     * predicate, otherwise PostgreSQL cannot prove the partial index applies.
+     */
+    static String buildVectorSearchSql(int kbCount, int dimensions) {
+        String placeholders = String.join(",", Collections.nCopies(Math.max(1, kbCount), "?"));
+        String castType = vectorIndexCastType(dimensions);
+        String columnExpression = castType == null ? "c.embedding" : "c.embedding::" + castType;
+        String parameterCast = castType == null ? "?::vector" : "?::" + castType;
+        String dimensionPredicate = castType == null ? "" : " AND vector_dims(c.embedding) = " + dimensions;
+        return "SELECT c.id, c.kb_id, c.source_type, c.source_ref, c.content, c.metadata_json, "
+            + "1 - (" + columnExpression + " <=> " + parameterCast + ") AS score "
+            + "FROM knowledge_chunks c WHERE c.user_id = ? AND c.kb_id IN (" + placeholders + ") "
+            + "AND c.embedding IS NOT NULL AND c.embedding_model = ?" + dimensionPredicate + " "
+            + "ORDER BY " + columnExpression + " <=> " + parameterCast + " LIMIT ?";
     }
 
-    private List<ScoredChunk> vectorSearch(
+    static String vectorIndexCastType(int dimensions) {
+        return switch (dimensions) {
+            case 384, 768, 1024, 1536 -> "vector(" + dimensions + ")";
+            case 3072 -> "halfvec(3072)";
+            default -> null;
+        };
+    }
+
+    private List<Candidate> vectorSearch(
         long userId,
         List<String> kbIds,
         String vectorLiteral,
         String embeddingModel,
+        int dimensions,
         int candidateLimit
     ) {
-        String placeholders = String.join(",", Collections.nCopies(kbIds.size(), "?"));
-        String sql = "SELECT c.id, c.kb_id, c.source_type, c.source_ref, c.content, c.metadata_json, "
-            + "1 - (c.embedding <=> ?::vector) AS score "
-            + "FROM knowledge_chunks c WHERE c.user_id = ? AND c.kb_id IN (" + placeholders + ") "
-            + "AND c.embedding IS NOT NULL AND c.embedding_model = ? "
-            + "ORDER BY c.embedding <=> ?::vector LIMIT ?";
+        String sql = buildVectorSearchSql(kbIds.size(), dimensions);
         List<Object> args = new ArrayList<>();
         args.add(vectorLiteral);
         args.add(userId);
@@ -146,18 +177,90 @@ public class KnowledgeRetrievalService {
         args.add(embeddingModel);
         args.add(vectorLiteral);
         args.add(candidateLimit);
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new ScoredChunk(
-            rs.getLong("id"),
-            rs.getString("kb_id"),
-            rs.getString("source_type"),
-            rs.getString("source_ref"),
-            rs.getString("content"),
-            rs.getString("metadata_json"),
-            rs.getDouble("score")
-        ), args.toArray());
+        List<Candidate> rows = vectorTransaction.execute(status -> {
+            applyHnswSettings();
+            return jdbcTemplate.query(sql, this::mapCandidate, args.toArray());
+        });
+        return rows == null ? List.of() : rows;
     }
 
-    private List<ScoredChunk> lexicalSearch(long userId, List<String> kbIds, String query, int candidateLimit) {
+    private void applyHnswSettings() {
+        HnswSettingsSupport support = hnswSettingsSupport();
+        if (support.efSearch()) {
+            int efSearch = Math.max(MIN_EF_SEARCH, Math.min(MAX_EF_SEARCH, properties.getVectorEfSearch()));
+            jdbcTemplate.execute("SET LOCAL hnsw.ef_search = " + efSearch);
+        }
+        if (support.iterativeScan()) {
+            // Filtered ANN scans otherwise stop after ef_search candidates, which starves
+            // results when user/kb/model filters keep only a small slice of the table.
+            jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
+        }
+    }
+
+    private HnswSettingsSupport hnswSettingsSupport() {
+        HnswSettingsSupport cached = hnswSettingsSupport;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (this) {
+            if (hnswSettingsSupport == null) {
+                hnswSettingsSupport = detectHnswSettingsSupport();
+            }
+            return hnswSettingsSupport;
+        }
+    }
+
+    private HnswSettingsSupport detectHnswSettingsSupport() {
+        try {
+            String version = jdbcTemplate.query(
+                "SELECT extversion FROM pg_extension WHERE extname = 'vector'",
+                rs -> rs.next() ? rs.getString(1) : null
+            );
+            int[] parsed = parseMajorMinor(version);
+            if (parsed != null) {
+                boolean efSearch = parsed[0] > 0 || parsed[1] >= 5;
+                boolean iterativeScan = parsed[0] > 0 || parsed[1] >= 8;
+                return new HnswSettingsSupport(efSearch, iterativeScan);
+            }
+        } catch (RuntimeException e) {
+            log.debug("Unable to read pgvector extension version: {}", e.getMessage());
+        }
+        // Fallback for unexpected extension metadata: probe the GUCs directly.
+        return new HnswSettingsSupport(
+            pgSettingExists("hnsw.ef_search"),
+            pgSettingExists("hnsw.iterative_scan")
+        );
+    }
+
+    private int[] parseMajorMinor(String version) {
+        if (version == null || version.isBlank()) {
+            return null;
+        }
+        String[] parts = version.trim().split("\\.");
+        if (parts.length < 2) {
+            return null;
+        }
+        try {
+            return new int[] {Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private boolean pgSettingExists(String name) {
+        try {
+            String value = jdbcTemplate.query(
+                "SELECT current_setting('" + name + "', true)",
+                rs -> rs.next() ? rs.getString(1) : null
+            );
+            return value != null;
+        } catch (RuntimeException e) {
+            log.debug("PostgreSQL setting {} is not available: {}", name, e.getMessage());
+            return false;
+        }
+    }
+
+    private List<Candidate> lexicalSearch(long userId, List<String> kbIds, String query, int candidateLimit) {
         List<String> terms = buildTerms(query);
         if (terms.isEmpty()) {
             return List.of();
@@ -171,19 +274,25 @@ public class KnowledgeRetrievalService {
             termCondition.append("c.lexical_text ILIKE ?");
         }
         String sql = "SELECT c.id, c.kb_id, c.source_type, c.source_ref, c.content, c.metadata_json, "
-            + "GREATEST(similarity(c.lexical_text, ?), word_similarity(?, c.lexical_text)) AS score "
+            + "(GREATEST(similarity(c.lexical_text, ?), word_similarity(?, c.lexical_text)) "
+            + "+ CASE WHEN c.lexical_text ILIKE ? ESCAPE '\\' THEN " + EXACT_PHRASE_BOOST + " ELSE 0 END) AS score "
             + "FROM knowledge_chunks c WHERE c.user_id = ? AND c.kb_id IN (" + placeholders + ") "
             + "AND (" + termCondition + ") ORDER BY score DESC, c.id LIMIT ?";
         List<Object> args = new ArrayList<>();
         args.add(query);
         args.add(query);
+        args.add("%" + escapeLike(query) + "%");
         args.add(userId);
         args.addAll(kbIds);
         for (String term : terms) {
             args.add("%" + escapeLike(term) + "%");
         }
         args.add(candidateLimit);
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new ScoredChunk(
+        return jdbcTemplate.query(sql, this::mapCandidate, args.toArray());
+    }
+
+    private Candidate mapCandidate(ResultSet rs, int rowNum) throws SQLException {
+        return new Candidate(
             rs.getLong("id"),
             rs.getString("kb_id"),
             rs.getString("source_type"),
@@ -191,7 +300,7 @@ public class KnowledgeRetrievalService {
             rs.getString("content"),
             rs.getString("metadata_json"),
             rs.getDouble("score")
-        ), args.toArray());
+        );
     }
 
     private List<String> buildTerms(String query) {
@@ -221,7 +330,7 @@ public class KnowledgeRetrievalService {
         return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
-    private KnowledgeSearchHit toHit(ScoredChunk chunk, String kbName) {
+    private KnowledgeSearchHit toHit(Candidate chunk, double score, String kbName) {
         JsonNode metadata = null;
         if (chunk.metadataJson() != null && !chunk.metadataJson().isBlank()) {
             try {
@@ -260,7 +369,7 @@ public class KnowledgeRetrievalService {
             endLine,
             headingPath,
             chunk.content(),
-            chunk.rrfScore()
+            score
         );
     }
 
@@ -290,17 +399,6 @@ public class KnowledgeRetrievalService {
         }
     }
 
-    private record ScoredChunk(
-        long id,
-        String kbId,
-        String sourceType,
-        String sourceRef,
-        String content,
-        String metadataJson,
-        double rrfScore
-    ) {
-        ScoredChunk withScore(double score) {
-            return new ScoredChunk(id, kbId, sourceType, sourceRef, content, metadataJson, score);
-        }
+    private record HnswSettingsSupport(boolean efSearch, boolean iterativeScan) {
     }
 }

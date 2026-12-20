@@ -102,6 +102,31 @@ class EmbeddingGatewayTest {
     }
 
     @Test
+    void queryEmbeddingIsCachedByModelAndQueryText() throws Exception {
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        server = startServer("/api/embed", exchange -> {
+            calls.incrementAndGet();
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, "{\"embeddings\":[[0.1,0.2]]}");
+        });
+        EmbeddingSettings settings = new EmbeddingSettings(
+            "Ollama", "http://127.0.0.1:" + server.getAddress().getPort(), null, "qwen3-embedding:0.6b", 2
+        );
+        EmbeddingGateway gateway = new EmbeddingGateway(null, new JsonMapper());
+
+        EmbeddingResult first = gateway.embedQuery(settings, "  cache design  ");
+        EmbeddingResult second = gateway.embedQuery(settings, "cache design");
+        EmbeddingResult other = gateway.embedQuery(settings, "vector index");
+
+        assertThat(first.vectors()).hasSize(1);
+        assertThat(second.vectors()).hasSize(1);
+        assertThat(other.vectors()).hasSize(1);
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(requestBody.get()).contains("\"input\":[\"vector index\"]");
+    }
+
+    @Test
     void vectorLiteralIsStable() {
         assertThat(EmbeddingGateway.toVectorLiteral(new float[] {0.25f, -1.5f, 3.0f}))
             .isEqualTo("[0.25,-1.5,3.0]");
