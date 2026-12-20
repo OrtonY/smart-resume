@@ -1119,3 +1119,38 @@ Docker Compose 新增 updater sidecar 自动执行在线更新并发布多架构
 ### Next Steps
 
 - None - task complete
+
+
+## Session 95: 向量知识库最佳实践调研与 RAG 知识库优化
+
+**Date**: 2026-12-20
+**Task**: 向量知识库最佳实践调研与 RAG 知识库优化
+**Branch**: `feature/vector-kb-optimization`
+
+### Summary
+
+完成向量知识库最佳实践调研与落地：V32 按维度 HNSW 部分表达式索引 + 过滤 ANN 迭代扫描/ef_search；检索增加相似度下限、短语加权、去重与同源上限、查询向量 LRU 缓存；修复 Markdown 围栏与长块句边界切分；代码库重建索引按 sha256 增量并清理旧模型向量；后端全量测试通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `27b22dd` | (see git log) |
+| `16c0bd2` | (see git log) |
+| `8e1200c` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
