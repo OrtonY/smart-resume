@@ -1,0 +1,52 @@
+{
+  "rules": {
+    "sectionOrder": [
+      "workExperience",
+      "education",
+      "summary",
+      "projectExperience",
+      "skills",
+      "honors",
+      "certificates"
+    ],
+    "hiddenSections": [],
+    "sectionRules": {
+      "personalInfo": {
+        "bodyGap": 8,
+        "entryGap": 9,
+        "align": "end"
+      },
+      "education": {
+        "datePosition": "below",
+        "bodyGap": 17,
+        "entryGap": 26
+      },
+      "summary": {
+        "bodyGap": 12,
+        "align": "center"
+      },
+      "projectExperience": {
+        "datePosition": "right",
+        "bodyGap": 2,
+        "entryGap": 4
+      },
+      "skills": {
+        "bodyGap": 8,
+        "entryGap": 9,
+        "align": "end"
+      },
+      "honors": {
+        "datePosition": "below",
+        "entryGap": 7
+      },
+      "certificates": {
+        "datePosition": "below",
+        "entryGap": 7
+      }
+    }
+  },
+  "pages": 2,
+  "snapshot_after_recolor": true,
+  "snapshot_after_delete": true,
+  "restored_saved_and_copied": true
+}

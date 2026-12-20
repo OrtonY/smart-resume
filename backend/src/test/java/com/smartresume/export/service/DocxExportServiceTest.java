@@ -116,6 +116,20 @@ class DocxExportServiceTest {
     }
 
     @Test
+    void writesDateOnItsOwnLineWithConfiguredSpacing() throws IOException {
+        var sample = resume("pure-form");
+        var layout = new ResumeLayoutPayload(List.of("workExperience"), List.of(),
+            new com.smartresume.resume.dto.ResumeDtos.WorkLayout("below", 10, 0));
+        var bytes = service.exportResumeDocx(resume(sample.content(), layout), "zh-CN");
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+            assertThat(doc.getParagraphs()).anySatisfy(paragraph -> {
+                assertThat(paragraph.getText()).isEqualTo("2022 – 至今");
+                assertThat(paragraph.getSpacingAfter()).isEqualTo(150);
+            });
+        }
+    }
+
+    @Test
     void handlesNullContent() {
         ResumeDetailResponse resume = new ResumeDetailResponse(
             "r1",

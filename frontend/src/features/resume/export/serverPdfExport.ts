@@ -1,8 +1,13 @@
 import { getAccessToken } from '../../../lib/auth/tokenStorage'
 import i18n from '../../../i18n'
-import { downloadServerExport } from './serverFileExport'
+import { downloadBlob, createExportFilename } from './fileDownload'
+import { fetchServerExport } from './serverFileExport'
 
 export async function exportResumeServerPdf(resumeId: string, title: string) {
+  downloadBlob(await fetchResumePdf(resumeId), createExportFilename(title, 'pdf'))
+}
+
+export async function fetchResumePdf(resumeId: string) {
   const headers: Record<string, string> = {
     'Accept-Language': i18n.language,
     'X-Resume-Language': i18n.language,
@@ -11,10 +16,14 @@ export async function exportResumeServerPdf(resumeId: string, title: string) {
   if (token) {
     headers['X-Access-Token'] = token
   }
-  await downloadServerExport(`/api/resumes/${resumeId}/exports/pdf`, headers, title, 'pdf')
+  return fetchServerExport(`/api/resumes/${resumeId}/exports/pdf`, headers)
 }
 
 export async function exportSharePdf(shareCode: string, title: string, shareToken?: string) {
+  downloadBlob(await fetchSharePdf(shareCode, shareToken), createExportFilename(title, 'pdf'))
+}
+
+export async function fetchSharePdf(shareCode: string, shareToken?: string) {
   const headers: Record<string, string> = {
     'Accept-Language': i18n.language,
     'X-Resume-Language': i18n.language,
@@ -22,5 +31,5 @@ export async function exportSharePdf(shareCode: string, title: string, shareToke
   if (shareToken) {
     headers['X-Share-Token'] = shareToken
   }
-  await downloadServerExport(`/api/public/shares/${shareCode}/export/pdf`, headers, title, 'pdf')
+  return fetchServerExport(`/api/public/shares/${shareCode}/export/pdf`, headers)
 }

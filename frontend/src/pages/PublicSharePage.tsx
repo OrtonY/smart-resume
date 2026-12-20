@@ -6,8 +6,9 @@ import { useParams } from 'react-router-dom'
 import { EmptyPreview, ResumePreview } from '../features/resume/components/ResumePreview'
 import { getPublicShare, getPublicShareAccess, verifySharePassword } from '../features/resume/api/resumeApi'
 import { exportShareDocx } from '../features/resume/export/docxExport'
-import { exportResumePdf } from '../features/resume/export/pdfExport'
-import { exportSharePdf } from '../features/resume/export/serverPdfExport'
+import { choosePdfFallback } from '../features/resume/export/pdfFallback'
+import { FinalPdfPreview } from '../features/resume/components/FinalPdfPreview'
+import { exportSharePdf, fetchSharePdf } from '../features/resume/export/serverPdfExport'
 import { useResumeTemplateCatalog } from '../features/resume/hooks/useResumeTemplateCatalog'
 import type { ResumeDetail } from '../features/resume/types'
 
@@ -48,11 +49,10 @@ export function PublicSharePage() {
   const exportPreviewRef = useRef<HTMLDivElement | null>(null)
   const { templates } = useResumeTemplateCatalog({ scope: 'public' })
   const resume = pageState.status === 'ready' ? pageState.resume : null
-  const previewTemplates = !resume?.resolvedTemplate
-    ? templates
-    : templates.some((template) => template.key === resume.resolvedTemplate?.key)
-      ? templates
-      : [resume.resolvedTemplate, ...templates]
+  const resolvedTemplate = resume?.resolvedTemplate
+  const previewTemplates = resolvedTemplate
+    ? [resolvedTemplate, ...templates.filter(template => template.key !== resolvedTemplate.key)]
+    : templates
 
   const loadProtectedShare = useCallback(async (token?: string) => {
     const shareToken = token || getShareToken(shareCode)
@@ -157,7 +157,8 @@ export function PublicSharePage() {
           throw new Error(t('page.downloadFailed'))
         }
 
-        await exportResumePdf(exportPreviewRef.current, resume.title)
+        const choice = await choosePdfFallback(exportPreviewRef.current, resume, previewTemplates)
+        if (choice !== 'image') return
       }
 
       void messageApi.success(t('page.downloadStarted'))
@@ -194,6 +195,7 @@ export function PublicSharePage() {
         ) : pageState.status === 'ready' ? (
           <>
             <div style={{ marginBottom: 12, textAlign: 'right' }}>
+              <FinalPdfPreview title={pageState.resume.title} load={() => fetchSharePdf(shareCode, getShareToken(shareCode))} />
               <Dropdown
                 trigger={['click']}
                 menu={{

@@ -26,7 +26,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
@@ -62,7 +62,7 @@ import {
 import { RESUMES_PER_PAGE } from '../features/resume/constants'
 import { exportResumeServerDocx } from '../features/resume/export/docxExport'
 import { exportResumeJson } from '../features/resume/export/jsonExport'
-import { exportResumePdf } from '../features/resume/export/pdfExport'
+import { choosePdfFallback } from '../features/resume/export/pdfFallback'
 import { exportResumeServerPdf } from '../features/resume/export/serverPdfExport'
 import { useResumeTemplateCatalog } from '../features/resume/hooks/useResumeTemplateCatalog'
 import { useResumePreviewDetails } from '../features/resume/hooks/useResumePreviewDetails'
@@ -200,15 +200,22 @@ export function WorkspacePage({
     }
   }, [applyResumeDetail, message, t])
 
+  const pendingWrite = useRef<Promise<void>>(Promise.resolve())
+  const writeDraft = useCallback((id: string, value: ResumeDetail) => {
+    const request = pendingWrite.current.then(() => updateResume(id, {
+      title: value.title,
+      templateKey: value.templateKey,
+      content: value.content,
+      layout: normalizeResumeLayout(value.layout),
+    }))
+    pendingWrite.current = request.then(() => undefined, () => undefined)
+    return request
+  }, [])
+
   const persistDraft = useCallback(async (targetResumeId: string, currentDraft: ResumeDetail) => {
     setSaveState('saving')
     try {
-      const saved = await updateResume(targetResumeId, {
-        title: currentDraft.title,
-        templateKey: currentDraft.templateKey,
-        content: currentDraft.content,
-        layout: normalizeResumeLayout(currentDraft.layout),
-      })
+      const saved = await writeDraft(targetResumeId, currentDraft)
       const normalizedSaved = {
         ...saved,
         layout: normalizeResumeLayout(saved.layout),
@@ -233,23 +240,18 @@ export function WorkspacePage({
       setSaveState('save_failed')
       void message.error(error instanceof Error ? error.message : t('feedback.saveAutoFailed'))
     }
-  }, [message, t])
+  }, [message, t, writeDraft])
 
   const saveDraftNow = useCallback(async (targetResumeId: string, currentDraft: ResumeDetail) => {
     setSaveState('saving')
-    const saved = await updateResume(targetResumeId, {
-      title: currentDraft.title,
-      templateKey: currentDraft.templateKey,
-      content: currentDraft.content,
-      layout: normalizeResumeLayout(currentDraft.layout),
-    })
+    const saved = await writeDraft(targetResumeId, currentDraft)
     const normalizedSaved = {
       ...saved,
       layout: normalizeResumeLayout(saved.layout),
     }
     applyResumeDetail(normalizedSaved)
     return normalizedSaved
-  }, [applyResumeDetail])
+  }, [applyResumeDetail, writeDraft])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -433,11 +435,18 @@ export function WorkspacePage({
     applyResumeDetail(restoredResume)
   }
 
+  async function savePendingChanges(id: string, value: ResumeDetail) {
+    if (lastSavedSignature !== createResumeSignature(value) || saveState === 'saving') {
+      await writeDraft(id, value)
+    }
+  }
+
   async function handleCreateShare(title: string, mode: ShareMode, password?: string) {
-    if (!resumeId) {
+    if (!resumeId || !draft) {
       return
     }
 
+    await savePendingChanges(resumeId, draft)
     const share = await createShare(resumeId, title, mode, password)
     await copyToClipboard(`${window.location.origin}${share.sharePath}`)
     void message.success(mode === 'LATEST' ? t('feedback.shareCopiedLatest') : t('feedback.shareCopiedSnapshot'))
@@ -451,13 +460,15 @@ export function WorkspacePage({
     setExportingPdf(true)
     try {
       try {
+        await savePendingChanges(resumeId, draft)
         await exportResumeServerPdf(resumeId, draft.title)
       } catch {
         if (!previewRoot) {
           throw new Error(t('feedback.exportPreviewMissing'))
         }
 
-        await exportResumePdf(previewRoot, draft.title)
+        const choice = await choosePdfFallback(previewRoot, draft, templates)
+        if (choice !== 'image') return
       }
 
       void message.success(t('feedback.exportPdfStart'))
@@ -475,6 +486,7 @@ export function WorkspacePage({
 
     setExportingDocx(true)
     try {
+      await savePendingChanges(resumeId, draft)
       await exportResumeServerDocx(resumeId, draft.title)
       void message.success(t('feedback.exportDocxStart'))
       void message.info(t('feedback.exportDocxStyleNotice'))
@@ -630,6 +642,7 @@ export function WorkspacePage({
         onTranslateResume={handleTranslateResume}
         onUpdateDraft={updateDraft}
         orderedModuleDefinitions={orderedModuleDefinitions}
+        exportReady={Boolean(draft && lastSavedSignature === createResumeSignature(draft) && saveState !== 'saving')}
         saveState={saveState}
         sectionOrder={sectionOrder}
         templates={templates}

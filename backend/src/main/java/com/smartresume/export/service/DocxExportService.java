@@ -9,6 +9,7 @@ import com.smartresume.resume.dto.ResumeDtos.ProjectExperienceItem;
 import com.smartresume.resume.dto.ResumeDtos.ResumeContentPayload;
 import com.smartresume.resume.dto.ResumeDtos.ResumeDetailResponse;
 import com.smartresume.resume.dto.ResumeDtos.ResumeLayoutPayload;
+import com.smartresume.resume.dto.ResumeDtos.WorkLayout;
 import com.smartresume.resume.dto.ResumeDtos.SkillItem;
 import com.smartresume.resume.dto.ResumeDtos.WorkExperienceItem;
 import java.io.ByteArrayOutputStream;
@@ -18,6 +19,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
@@ -64,6 +67,7 @@ public class DocxExportService {
             document.write(output);
             return output.toByteArray();
         } catch (IOException | RuntimeException exception) {
+            org.slf4j.LoggerFactory.getLogger(DocxExportService.class).error("DOCX rendering failed", exception);
             throw AppException.of(HttpStatus.INTERNAL_SERVER_ERROR, "error.export.docxGenerationFailed");
         }
     }
@@ -75,7 +79,13 @@ public class DocxExportService {
         ExportLanguage language
     ) {
         switch (resolveTemplateLayout(resume)) {
-            case CLASSIC -> writeClassicResume(document, resume, content, language);
+            case DATE_RAIL, CLASSIC -> writeClassicResume(document, resume, content, language);
+            case PROJECT_CASE -> {
+                writeMasthead(document, resume, content, HeaderVariant.CLASSIC);
+                var sections = new java.util.ArrayList<>(visibleSectionOrder(resume.layout()));
+                if (sections.remove("projectExperience")) sections.add(0, "projectExperience");
+                writeSections(document, sections, content, language, resume);
+            }
             case TWO_COLUMN -> writeSplitResume(document, resume, content, language);
             case EDITORIAL -> writeEditorialResume(document, resume, content, language);
             case MINIMAL -> writeMinimalResume(document, resume, content, language);
@@ -89,7 +99,7 @@ public class DocxExportService {
         ExportLanguage language
     ) {
         writeMasthead(document, resume, content, HeaderVariant.MINIMAL);
-        writeSections(document, visibleSectionOrder(resume == null ? null : resume.layout()), content, language);
+        writeSections(document, visibleSectionOrder(resume == null ? null : resume.layout()), content, language, resume);
     }
 
     private void writeClassicResume(
@@ -99,7 +109,7 @@ public class DocxExportService {
         ExportLanguage language
     ) {
         writeMasthead(document, resume, content, HeaderVariant.CLASSIC);
-        writeSections(document, visibleSectionOrder(resume == null ? null : resume.layout()), content, language);
+        writeSections(document, visibleSectionOrder(resume == null ? null : resume.layout()), content, language, resume);
     }
 
     private void writeSplitResume(
@@ -113,10 +123,11 @@ public class DocxExportService {
         XWPFTableCell main = table.getRow(0).getCell(1);
         PersonalInfo info = content == null ? null : content.personalInfo();
         writer.writeSplitHeaderCell(sidebar, resolveName(resume), info == null ? null : info.headline(), info == null ? null : info.avatar());
+        styleTextBlock(sidebar.getParagraphs(), 0, sectionRules(resume, "personalInfo"));
         writeContactStack(sidebar, content);
         List<String> ordered = visibleSectionOrder(resume == null ? null : resume.layout());
-        writeSections(sidebar, filterSections(ordered, SPLIT_SIDEBAR_SECTIONS), content, language);
-        writeSections(main, filterSections(ordered, SPLIT_MAIN_SECTIONS), content, language);
+        writeSections(sidebar, filterSections(ordered, SPLIT_SIDEBAR_SECTIONS), content, language, resume);
+        writeSections(main, filterSections(ordered, SPLIT_MAIN_SECTIONS), content, language, resume);
     }
 
     private void writeEditorialResume(
@@ -126,16 +137,29 @@ public class DocxExportService {
         ExportLanguage language
     ) {
         writeMasthead(document, resume, content, HeaderVariant.EDITORIAL);
-        if (content != null) {
+        if (content != null && visibleSectionOrder(resume.layout()).contains("summary") && !isBlank(content.personalSummary())) {
             writer.writeEditorialSummaryPanel(document, language.summaryTitle(), content.personalSummary(), markdownRenderer);
+            var panel = document.getTables().getLast().getRow(0).getCell(0);
+            styleTextBlock(panel.getParagraphs(), 0, sectionRules(resume, "summary"));
+        }
+
+        List<String> ordered = visibleSectionOrder(resume == null ? null : resume.layout());
+        boolean hasNotes = content != null && (
+            ordered.contains("education") && safeList(content.education()).stream().anyMatch(this::hasEducationContent)
+            || ordered.contains("skills") && safeList(content.skills()).stream().anyMatch(this::hasSkillContent)
+            || ordered.contains("honors") && safeList(content.honors()).stream().anyMatch(this::hasHonorContent)
+            || ordered.contains("certificates") && safeList(content.certificates()).stream().anyMatch(this::hasCertificateContent));
+        if (!hasNotes) {
+            // Word can move a tall two-cell row to a fresh page even when the second cell is empty.
+            writeSections(document, filterSections(ordered, EDITORIAL_MAIN_SECTIONS), content, language, resume);
+            return;
         }
 
         XWPFTable table = writer.createEditorialTable(document);
         XWPFTableCell main = table.getRow(0).getCell(0);
         XWPFTableCell notes = table.getRow(0).getCell(1);
-        List<String> ordered = visibleSectionOrder(resume == null ? null : resume.layout());
-        writeSections(main, filterSections(ordered, EDITORIAL_MAIN_SECTIONS), content, language);
-        writeSections(notes, filterSections(ordered, EDITORIAL_NOTES_SECTIONS), content, language);
+        writeSections(main, filterSections(ordered, EDITORIAL_MAIN_SECTIONS), content, language, resume);
+        writeSections(notes, filterSections(ordered, EDITORIAL_NOTES_SECTIONS), content, language, resume);
     }
 
     private void writeMasthead(
@@ -153,6 +177,8 @@ public class DocxExportService {
             case EDITORIAL -> writer.writeEditorialMasthead(document, resolveName(resume), headline, items, avatar);
             case MINIMAL -> writer.writeMasthead(document, resolveName(resume), headline, items, avatar);
         }
+        var identity = document.getTables().getLast().getRow(0).getCell(0);
+        styleTextBlock(identity.getParagraphs(), 0, sectionRules(resume, "personalInfo"));
     }
 
     private void writeContactStack(XWPFTableCell cell, ResumeContentPayload content) {
@@ -178,10 +204,16 @@ public class DocxExportService {
         XWPFDocument document,
         List<String> sections,
         ResumeContentPayload content,
-        ExportLanguage language
+        ExportLanguage language,
+        ResumeDetailResponse resume
     ) {
         for (String section : sections) {
-            writeSection(document, section, content, language);
+            var rules = sectionRules(resume, section);
+            int start = document.getParagraphs().size();
+            writeSection(document, section, content, language, rules);
+            if ("summary".equals(section) || "skills".equals(section)) {
+                styleTextBlock(document.getParagraphs(), start, rules);
+            }
         }
     }
 
@@ -189,42 +221,60 @@ public class DocxExportService {
         XWPFTableCell cell,
         List<String> sections,
         ResumeContentPayload content,
-        ExportLanguage language
+        ExportLanguage language,
+        ResumeDetailResponse resume
     ) {
         for (String section : sections) {
-            writeSection(cell, section, content, language);
+            var rules = sectionRules(resume, section);
+            int start = cell.getParagraphs().size();
+            writeSection(cell, section, content, language, rules);
+            if ("summary".equals(section) || "skills".equals(section)) {
+                styleTextBlock(cell.getParagraphs(), start, rules);
+            }
         }
     }
 
-    private void writeSection(XWPFDocument document, String section, ResumeContentPayload content, ExportLanguage language) {
+    private void styleTextBlock(List<XWPFParagraph> paragraphs, int start, WorkLayout rules) {
+        if (rules == null || start >= paragraphs.size()) return;
+        var alignment = switch (rules.align() == null ? "" : rules.align()) {
+            case "center" -> ParagraphAlignment.CENTER;
+            case "end" -> ParagraphAlignment.RIGHT;
+            case "start" -> ParagraphAlignment.LEFT;
+            default -> null;
+        };
+        if (rules.bodyGap() != null) paragraphs.get(start).setSpacingAfter(rules.bodyGap() * 15);
+        if (alignment != null) paragraphs.subList(start, paragraphs.size()).forEach(p -> p.setAlignment(alignment));
+    }
+
+    private void writeSection(XWPFDocument document, String section, ResumeContentPayload content, ExportLanguage language, WorkLayout rules) {
         if (content == null) {
             return;
         }
         switch (section) {
-            case "education" -> writeEducation(document, content.education(), language);
+            case "education" -> writeEducation(document, content.education(), language, rules);
             case "summary" -> writeSummary(document, content.personalSummary(), language);
-            case "workExperience" -> writeWorkExperience(document, content.workExperience(), language);
-            case "projectExperience" -> writeProjectExperience(document, content.projectExperience(), language);
+            case "workExperience" -> writeWorkExperience(document, content.workExperience(), language, rules);
+            case "projectExperience" -> writeProjectExperience(document, content.projectExperience(), language, rules);
             case "skills" -> writeSkills(document, content.skills(), language);
-            case "honors" -> writeHonors(document, content.honors(), language);
-            case "certificates" -> writeCertificates(document, content.certificates(), language);
+            case "honors" -> writeHonors(document, content.honors(), language, rules);
+            case "certificates" -> writeCertificates(document, content.certificates(), language, rules);
             default -> {
             }
         }
     }
 
-    private void writeSection(XWPFTableCell cell, String section, ResumeContentPayload content, ExportLanguage language) {
+    private void writeSection(XWPFTableCell cell, String section, ResumeContentPayload content, ExportLanguage language, WorkLayout rules) {
         if (content == null) {
             return;
         }
         switch (section) {
-            case "education" -> writeEducation(cell, content.education(), language);
+            case "education" -> writeEducation(cell, content.education(), language, rules);
             case "summary" -> writeSummary(cell, content.personalSummary(), language);
-            case "workExperience" -> writeWorkExperience(cell, content.workExperience(), language);
-            case "projectExperience" -> writeProjectExperience(cell, content.projectExperience(), language);
+            case "workExperience" -> writeWorkExperience(cell, content.workExperience(), language, rules);
+            case "projectExperience" -> writeProjectExperience(cell, content.projectExperience(), language, rules);
             case "skills" -> writeSkills(cell, content.skills(), language);
-            case "honors" -> writeHonors(cell, content.honors(), language);
-            case "certificates" -> writeCertificates(cell, content.certificates(), language);
+            case "honors" -> writeHonors(cell, content.honors(), language, rules);
+            case "certificates" -> writeCertificates(cell, content.certificates(), language, rules);
             default -> {
             }
         }
@@ -246,74 +296,102 @@ public class DocxExportService {
         markdownRenderer.render(cell, summary);
     }
 
-    private void writeEducation(XWPFDocument document, List<EducationItem> education, ExportLanguage language) {
+    private void writeEducation(XWPFDocument document, List<EducationItem> education, ExportLanguage language, WorkLayout rules) {
         List<EducationItem> items = safeList(education).stream().filter(this::hasEducationContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(document, language.educationTitle());
+        boolean first = true;
         for (EducationItem item : items) {
-            writer.writeInlineItemHeader(document, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()));
+            if (rules == null) {
+                writer.writeInlineItemHeader(document, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()));
+            } else {
+                writer.writeWorkHeader(document, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(document, item.description());
         }
     }
 
-    private void writeEducation(XWPFTableCell cell, List<EducationItem> education, ExportLanguage language) {
+    private void writeEducation(XWPFTableCell cell, List<EducationItem> education, ExportLanguage language, WorkLayout rules) {
         List<EducationItem> items = safeList(education).stream().filter(this::hasEducationContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(cell, language.educationTitle());
+        boolean first = true;
         for (EducationItem item : items) {
-            writer.writeInlineItemHeader(cell, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()));
+            if (rules == null) {
+                writer.writeInlineItemHeader(cell, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()));
+            } else {
+                writer.writeWorkHeader(cell, item.school(), joinParts(item.degree(), item.major()), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(cell, item.description());
         }
     }
 
-    private void writeWorkExperience(XWPFDocument document, List<WorkExperienceItem> workExperience, ExportLanguage language) {
+    private void writeWorkExperience(XWPFDocument document, List<WorkExperienceItem> workExperience, ExportLanguage language, WorkLayout rules) {
         List<WorkExperienceItem> items = safeList(workExperience).stream().filter(this::hasWorkContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(document, language.workExperienceTitle());
+        boolean first = true;
         for (WorkExperienceItem item : items) {
-            writer.writeStackedItemHeader(document, item.company(), item.role(), dateRange(item.startDate(), item.endDate()));
+            writer.writeWorkHeader(document, item.company(), item.role(), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            first = false;
             markdownRenderer.render(document, item.description());
         }
     }
 
-    private void writeWorkExperience(XWPFTableCell cell, List<WorkExperienceItem> workExperience, ExportLanguage language) {
+    private void writeWorkExperience(XWPFTableCell cell, List<WorkExperienceItem> workExperience, ExportLanguage language, WorkLayout rules) {
         List<WorkExperienceItem> items = safeList(workExperience).stream().filter(this::hasWorkContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(cell, language.workExperienceTitle());
+        boolean first = true;
         for (WorkExperienceItem item : items) {
-            writer.writeStackedItemHeader(cell, item.company(), item.role(), dateRange(item.startDate(), item.endDate()));
+            writer.writeWorkHeader(cell, item.company(), item.role(), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            first = false;
             markdownRenderer.render(cell, item.description());
         }
     }
 
-    private void writeProjectExperience(XWPFDocument document, List<ProjectExperienceItem> projectExperience, ExportLanguage language) {
+    private void writeProjectExperience(XWPFDocument document, List<ProjectExperienceItem> projectExperience, ExportLanguage language, WorkLayout rules) {
         List<ProjectExperienceItem> items = safeList(projectExperience).stream().filter(this::hasProjectContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(document, language.projectExperienceTitle());
+        boolean first = true;
         for (ProjectExperienceItem item : items) {
-            writer.writeStackedItemHeader(document, item.name(), item.role(), dateRange(item.startDate(), item.endDate()));
+            if (rules == null) {
+                writer.writeStackedItemHeader(document, item.name(), item.role(), dateRange(item.startDate(), item.endDate()));
+            } else {
+                writer.writeWorkHeader(document, item.name(), item.role(), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(document, item.description());
         }
     }
 
-    private void writeProjectExperience(XWPFTableCell cell, List<ProjectExperienceItem> projectExperience, ExportLanguage language) {
+    private void writeProjectExperience(XWPFTableCell cell, List<ProjectExperienceItem> projectExperience, ExportLanguage language, WorkLayout rules) {
         List<ProjectExperienceItem> items = safeList(projectExperience).stream().filter(this::hasProjectContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(cell, language.projectExperienceTitle());
+        boolean first = true;
         for (ProjectExperienceItem item : items) {
-            writer.writeStackedItemHeader(cell, item.name(), item.role(), dateRange(item.startDate(), item.endDate()));
+            if (rules == null) {
+                writer.writeStackedItemHeader(cell, item.name(), item.role(), dateRange(item.startDate(), item.endDate()));
+            } else {
+                writer.writeWorkHeader(cell, item.name(), item.role(), dateRange(item.startDate(), item.endDate()), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(cell, item.description());
         }
     }
@@ -344,52 +422,76 @@ public class DocxExportService {
             .orElse(""));
     }
 
-    private void writeHonors(XWPFDocument document, List<HonorItem> honors, ExportLanguage language) {
+    private void writeHonors(XWPFDocument document, List<HonorItem> honors, ExportLanguage language, WorkLayout rules) {
         List<HonorItem> items = safeList(honors).stream().filter(this::hasHonorContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(document, language.honorsTitle());
+        boolean first = true;
         for (HonorItem item : items) {
-            writer.writeItemHeader(document, item.title(), item.issuer(), item.awardedAt());
+            if (rules == null) {
+                writer.writeItemHeader(document, item.title(), item.issuer(), item.awardedAt());
+            } else {
+                writer.writeWorkHeader(document, item.title(), item.issuer(), item.awardedAt(), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(document, item.description());
         }
     }
 
-    private void writeHonors(XWPFTableCell cell, List<HonorItem> honors, ExportLanguage language) {
+    private void writeHonors(XWPFTableCell cell, List<HonorItem> honors, ExportLanguage language, WorkLayout rules) {
         List<HonorItem> items = safeList(honors).stream().filter(this::hasHonorContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(cell, language.honorsTitle());
+        boolean first = true;
         for (HonorItem item : items) {
-            writer.writeItemHeader(cell, item.title(), item.issuer(), item.awardedAt());
+            if (rules == null) {
+                writer.writeItemHeader(cell, item.title(), item.issuer(), item.awardedAt());
+            } else {
+                writer.writeWorkHeader(cell, item.title(), item.issuer(), item.awardedAt(), rules, first, !isBlank(item.description()));
+            }
+            first = false;
             markdownRenderer.render(cell, item.description());
         }
     }
 
-    private void writeCertificates(XWPFDocument document, List<CertificateItem> certificates, ExportLanguage language) {
+    private void writeCertificates(XWPFDocument document, List<CertificateItem> certificates, ExportLanguage language, WorkLayout rules) {
         List<CertificateItem> items = safeList(certificates).stream().filter(this::hasCertificateContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(document, language.certificatesTitle());
+        boolean first = true;
         for (CertificateItem item : items) {
-            writer.writeItemHeader(document, item.name(), item.issuer(), item.issuedAt());
+            if (rules == null) {
+                writer.writeItemHeader(document, item.name(), item.issuer(), item.issuedAt());
+            } else {
+                writer.writeWorkHeader(document, item.name(), item.issuer(), item.issuedAt(), rules, first, !isBlank(item.credentialId()));
+            }
+            first = false;
             if (!isBlank(item.credentialId())) {
                 writer.writeBodyLine(document, language.credentialIdLabel() + item.credentialId().trim());
             }
         }
     }
 
-    private void writeCertificates(XWPFTableCell cell, List<CertificateItem> certificates, ExportLanguage language) {
+    private void writeCertificates(XWPFTableCell cell, List<CertificateItem> certificates, ExportLanguage language, WorkLayout rules) {
         List<CertificateItem> items = safeList(certificates).stream().filter(this::hasCertificateContent).toList();
         if (items.isEmpty()) {
             return;
         }
         writer.writeSectionTitle(cell, language.certificatesTitle());
+        boolean first = true;
         for (CertificateItem item : items) {
-            writer.writeItemHeader(cell, item.name(), item.issuer(), item.issuedAt());
+            if (rules == null) {
+                writer.writeItemHeader(cell, item.name(), item.issuer(), item.issuedAt());
+            } else {
+                writer.writeWorkHeader(cell, item.name(), item.issuer(), item.issuedAt(), rules, first, !isBlank(item.credentialId()));
+            }
+            first = false;
             if (!isBlank(item.credentialId())) {
                 writer.writeBodyLine(cell, language.credentialIdLabel() + item.credentialId().trim());
             }
@@ -415,12 +517,27 @@ public class DocxExportService {
         return ordered.stream().filter(allowed::contains).toList();
     }
 
+    private WorkLayout sectionRules(ResumeDetailResponse resume, String section) {
+        if ("workExperience".equals(section)) return workRules(resume);
+        if (resume == null || resume.layout() == null || resume.layout().sectionRules() == null) return null;
+        return resume.layout().sectionRules().get(section);
+    }
+
+    private WorkLayout workRules(ResumeDetailResponse resume) {
+        WorkLayout rules = resume == null || resume.layout() == null ? null : resume.layout().workExperience();
+        if (resolveTemplateLayout(resume) == TemplateLayout.DATE_RAIL && (rules == null || rules.datePosition() == null)) {
+            return new WorkLayout("rail", rules == null ? null : rules.bodyGap(), rules == null ? null : rules.entryGap());
+        }
+        return rules;
+    }
+
     private TemplateLayout resolveTemplateLayout(ResumeDetailResponse resume) {
         String layout = resume == null || resume.resolvedTemplate() == null ? null : resume.resolvedTemplate().layout();
         if (isBlank(layout)) {
             layout = switch (resume == null ? "" : valueOrEmpty(resume.templateKey())) {
                 case "north-star" -> "classic";
                 case "grid-slate" -> "two-column";
+                case "date-rail", "project-case" -> resume.templateKey();
                 case "ink-flow" -> "editorial";
                 default -> "minimal";
             };
@@ -531,13 +648,15 @@ public class DocxExportService {
         CLASSIC,
         TWO_COLUMN,
         MINIMAL,
-        EDITORIAL;
+        EDITORIAL, DATE_RAIL, PROJECT_CASE;
 
         static TemplateLayout from(String layout) {
             return switch (valueOrEmptyStatic(layout).toLowerCase(Locale.ROOT)) {
                 case "classic" -> CLASSIC;
                 case "two-column" -> TWO_COLUMN;
                 case "editorial" -> EDITORIAL;
+                case "date-rail" -> DATE_RAIL;
+                case "project-case" -> PROJECT_CASE;
                 default -> MINIMAL;
             };
         }

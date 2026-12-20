@@ -40,6 +40,8 @@ export const LAYOUT_OPTION_KEYS: Array<{ value: ResumeTemplateLayout; labelKey: 
   { value: 'classic', labelKey: 'layout.classic' },
   { value: 'two-column', labelKey: 'layout.twoColumn' },
   { value: 'minimal', labelKey: 'layout.minimal' },
+  { value: 'date-rail', labelKey: 'layout.date-rail' },
+  { value: 'project-case', labelKey: 'layout.project-case' },
   { value: 'editorial', labelKey: 'layout.editorial' },
 ]
 

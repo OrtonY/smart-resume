@@ -1,0 +1,248 @@
+﻿[
+    {
+        "suite":  "com.smartresume.ai.service.AiAgentServiceKnowledgeTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiAgentServiceTest",
+        "tests":  9,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiChatHistoryServiceTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiChatServiceImplTest",
+        "tests":  10,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiConfigurationEmbeddingTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiCoverLetterServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiResumeScoringServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.ai.service.AiResumeTranslationServiceTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.application.service.JobApplicationServiceTest",
+        "tests":  17,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.export.controller.ExportControllerTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.export.service.DocxExportServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.export.service.MarkdownToDocxRendererTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.export.service.PdfDocumentRendererTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.export.service.PdfExportServiceTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.interview.service.InterviewAssistServiceTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.interview.service.InterviewServiceTest",
+        "tests":  13,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.config.RagDatabasePreflightConfigTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.embedding.EmbeddingGatewayTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.CodeArchiveExtractorTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.CodeChunkerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.CodeLanguageRulesTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.DocumentChunkerTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.DocumentParsingServiceMineruTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.HybridHitRankerTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeBaseServiceTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeChatServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeContentServiceTest",
+        "tests":  8,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeIngestionServiceReindexTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeIngestionServiceRepositoryReindexTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeRetrievalServiceSqlTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeRetrievalServiceTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.knowledge.service.KnowledgeTriggerClassifierTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.resume.dto.PersonalInfoDeserializationTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.resume.service.ResumeImportServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.resume.service.ResumePhysicalDeleteServiceTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.resume.service.ResumeVersionServiceTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.share.service.ShareServiceTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.SmartResumeBackendApplicationTests",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.system.service.SystemAccessServiceTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.system.service.SystemUpdateServiceTest",
+        "tests":  35,
+        "failures":  0,
+        "errors":  0
+    },
+    {
+        "suite":  "com.smartresume.system.service.UpdateVersionComparatorTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0
+    }
+]

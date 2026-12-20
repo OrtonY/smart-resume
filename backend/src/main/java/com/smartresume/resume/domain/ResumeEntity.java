@@ -14,6 +14,15 @@ public class ResumeEntity {
     private String title;
     private String templateKey;
     private String layoutJson;
+    private String templateSnapshotJson;
+
+    public String getTemplateSnapshotJson() {
+        return templateSnapshotJson;
+    }
+
+    public void setTemplateSnapshotJson(String value) {
+        this.templateSnapshotJson = value;
+    }
     private Boolean deleted;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

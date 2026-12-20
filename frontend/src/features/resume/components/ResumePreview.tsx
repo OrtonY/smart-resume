@@ -9,7 +9,7 @@ import {
 } from "../templateCatalog";
 import { normalizeResumeLayout, normalizeResumeSectionOrder, type ResumeDetail, type ResumeSectionKey } from "../types";
 import { InlineMarkdown } from "./preview/InlineMarkdown";
-import { PreviewSection, SkillSection, TimelineSection } from "./preview/PreviewPrimitives";
+import { ResumeHeader, PreviewSection, SkillSection, TimelineSection } from "./preview/PreviewPrimitives";
 import { ClassicResumeTemplate } from "./preview/templates/ClassicResumeTemplate";
 import { EditorialResumeTemplate } from "./preview/templates/EditorialResumeTemplate";
 import { MinimalResumeTemplate } from "./preview/templates/MinimalResumeTemplate";
@@ -24,7 +24,7 @@ import { createPreviewModel } from "./preview/previewUtils";
 import { useResumePreviewMetrics } from "./preview/useResumePreviewMetrics";
 
 interface ResumePreviewProps {
-  resume: Pick<ResumeDetail, "title" | "templateKey" | "content" | "layout">;
+  resume: Pick<ResumeDetail, "title" | "templateKey" | "content" | "layout" | "resolvedTemplate">;
   sectionOrder?: ResumeSectionKey[];
   hiddenSections?: ResumeSectionKey[];
   templates?: ResumeTemplateDefinition[];
@@ -43,12 +43,12 @@ export function ResumePreview({
   const { t, i18n } = useTranslation('workspace');
   const stageRef = useRef<HTMLDivElement | null>(null);
   const measureRef = useRef<HTMLElement | null>(null);
-  const template = resolveResumeTemplate(templates, resume.templateKey);
+  const template = resume.resolvedTemplate?.key === resume.templateKey ? resume.resolvedTemplate : resolveResumeTemplate(templates, resume.templateKey);
   const model = createPreviewModel(resume, template, t);
   const layout = normalizeResumeLayout(resume.layout);
   const orderedKeys = normalizeResumeSectionOrder(sectionOrder ?? layout.sectionOrder);
   const hiddenKeySet = new Set(hiddenSections ?? layout.hiddenSections);
-  const sectionNodes = createSectionNodes(model, hiddenKeySet, t);
+  const sectionNodes = createSectionNodes(model, hiddenKeySet, t, layout);
   const templateStyleVariables = createTemplateStyleVariables(template);
   const isFixedA4Preview = previewMode === "a4-fit";
   const isPagedA4Preview = previewMode === "a4-paged";
@@ -165,6 +165,14 @@ export function ResumePreview({
 
 function renderTemplate(model: PreviewModel, sectionNodes: Record<ResumeSectionKey, ReactNode | null>, orderedKeys: ResumeSectionKey[]) {
   switch (model.template.layout) {
+    case "project-case":
+      return <div className="resume-template resume-template--case">
+        <ResumeHeader model={model} />
+        {sectionNodes.projectExperience && <div className="resume-case-projects">{sectionNodes.projectExperience}</div>}
+        <main className="resume-template__content-column">{orderedKeys.filter(key => key !== "projectExperience").map(key => sectionNodes[key])}</main>
+      </div>;
+    case "date-rail":
+      return <ClassicResumeTemplate model={model} sectionNodes={sectionNodes} orderedKeys={orderedKeys} />;
     case "two-column":
       return <ModernSplitResumeTemplate model={model} sectionNodes={sectionNodes} orderedKeys={orderedKeys} />;
     case "minimal":
@@ -181,19 +189,20 @@ function createSectionNodes(
   model: PreviewModel,
   hiddenSections: Set<ResumeSectionKey>,
   t: (key: string, opts?: Record<string, unknown>) => string,
+  layout: import("../types").ResumeLayout,
 ): SectionNodeMap {
   return {
     summary: hiddenSections.has("summary") ? null : (
-      <PreviewSection title={t("preview.summary")} hidden={!model.summary}>
+      <PreviewSection section="summary" rules={layout.sectionRules?.summary} title={t("preview.summary")} hidden={!model.summary}>
         <p className="resume-template__paragraph"><InlineMarkdown text={model.summary} /></p>
       </PreviewSection>
     ),
-    workExperience: hiddenSections.has("workExperience") ? null : <TimelineSection title={t("preview.workExperience")} items={model.work} />,
-    projectExperience: hiddenSections.has("projectExperience") ? null : <TimelineSection title={t("preview.projectExperience")} items={model.projects} />,
-    education: hiddenSections.has("education") ? null : <TimelineSection title={t("preview.education")} items={model.education} inlineSubtitle />,
-    skills: hiddenSections.has("skills") ? null : <SkillSection title={t("preview.skills")} items={model.skills} tone="plain" />,
-    honors: hiddenSections.has("honors") ? null : <TimelineSection title={t("preview.honors")} items={model.honors} compact />,
-    certificates: hiddenSections.has("certificates") ? null : <TimelineSection title={t("preview.certificates")} items={model.certificates} compact />,
+    workExperience: hiddenSections.has("workExperience") ? null : <TimelineSection title={t("preview.workExperience")} items={model.work} section="workExperience" rules={layout.workExperience} />,
+    projectExperience: hiddenSections.has("projectExperience") ? null : <TimelineSection section="projectExperience" rules={layout.sectionRules?.projectExperience} title={t("preview.projectExperience")} items={model.projects} />,
+    education: hiddenSections.has("education") ? null : <TimelineSection section="education" rules={layout.sectionRules?.education} title={t("preview.education")} items={model.education} inlineSubtitle />,
+    skills: hiddenSections.has("skills") ? null : <SkillSection section="skills" rules={layout.sectionRules?.skills} title={t("preview.skills")} items={model.skills} tone="plain" />,
+    honors: hiddenSections.has("honors") ? null : <TimelineSection section="honors" rules={layout.sectionRules?.honors} title={t("preview.honors")} items={model.honors} compact />,
+    certificates: hiddenSections.has("certificates") ? null : <TimelineSection section="certificates" rules={layout.sectionRules?.certificates} title={t("preview.certificates")} items={model.certificates} compact />,
   };
 }
 

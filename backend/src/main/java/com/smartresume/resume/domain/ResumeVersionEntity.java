@@ -17,6 +17,15 @@ public class ResumeVersionEntity {
     private String templateKey;
     private String contentJson;
     private String layoutJson;
+    private String templateSnapshotJson;
+
+    public String getTemplateSnapshotJson() {
+        return templateSnapshotJson;
+    }
+
+    public void setTemplateSnapshotJson(String value) {
+        this.templateSnapshotJson = value;
+    }
     private String contentHash;
     private Boolean deleted;
     private LocalDateTime deletedAt;

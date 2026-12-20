@@ -1,5 +1,6 @@
 package com.smartresume.export.service;
 
+import com.smartresume.resume.dto.ResumeDtos.WorkLayout;
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.util.Base64;
@@ -334,7 +335,11 @@ public class DocxResumeWriter {
         if (isBlank(primary) && isBlank(secondary) && isBlank(right)) {
             return;
         }
-        writeStackedItemHeader(document::createParagraph, CONTENT_RIGHT_EDGE_TWIPS, primary, secondary, right);
+        writeStackedItemHeader(document::createParagraph, CONTENT_RIGHT_EDGE_TWIPS, primary, secondary, right, null, true, true);
+    }
+
+    void writeWorkHeader(XWPFDocument document, String primary, String secondary, String date, WorkLayout rules, boolean first, boolean hasBody) {
+        writeStackedItemHeader(document::createParagraph, CONTENT_RIGHT_EDGE_TWIPS, primary, secondary, date, rules, first, hasBody);
     }
 
     public void writeItemHeader(XWPFTableCell cell, String primary, String secondary, String right) {
@@ -372,7 +377,11 @@ public class DocxResumeWriter {
         if (isBlank(primary) && isBlank(secondary) && isBlank(right)) {
             return;
         }
-        writeStackedItemHeader(() -> addCellParagraph(cell), cellWidth(cell, CONTENT_RIGHT_EDGE_TWIPS), primary, secondary, right);
+        writeStackedItemHeader(() -> addCellParagraph(cell), cellWidth(cell, CONTENT_RIGHT_EDGE_TWIPS), primary, secondary, right, null, true, true);
+    }
+
+    void writeWorkHeader(XWPFTableCell cell, String primary, String secondary, String date, WorkLayout rules, boolean first, boolean hasBody) {
+        writeStackedItemHeader(() -> addCellParagraph(cell), cellWidth(cell, CONTENT_RIGHT_EDGE_TWIPS), primary, secondary, date, rules, first, hasBody);
     }
 
     private void writeItemHeader(MarkdownToDocxRenderer.ParagraphSink sink, String primary, String secondary, String right) {
@@ -403,18 +412,28 @@ public class DocxResumeWriter {
         int rightEdgeTwips,
         String primary,
         String secondary,
-        String right
+        String right, WorkLayout rules, boolean first, boolean hasBody
     ) {
         XWPFParagraph primaryParagraph = sink.createParagraph();
         configureItemParagraph(primaryParagraph);
         primaryParagraph.setKeepNext(true);
-        addRightTabStop(primaryParagraph, rightEdgeTwips);
+        if (!first && rules != null && rules.entryGap() != null) primaryParagraph.setSpacingBefore(rules.entryGap() * 15);
+        XWPFParagraph last = primaryParagraph;
+        boolean rail = rules != null && "rail".equals(rules.datePosition());
+        boolean below = rules != null && "below".equals(rules.datePosition());
+        if (rail && !isBlank(right)) {
+            XWPFRun prefix = primaryParagraph.createRun();
+            DocxFonts.applyDate(prefix);
+            prefix.setText(right.trim());
+            prefix.addTab();
+        }
+        if (!rail) addRightTabStop(primaryParagraph, rightEdgeTwips);
         if (!isBlank(primary)) {
             XWPFRun primaryRun = primaryParagraph.createRun();
             DocxFonts.applyItemPrimary(primaryRun);
             primaryRun.setText(primary.trim());
         }
-        if (!isBlank(right)) {
+        if (!rail && !below && !isBlank(right)) {
             XWPFRun rightRun = primaryParagraph.createRun();
             DocxFonts.applyDate(rightRun);
             rightRun.addTab();
@@ -422,6 +441,7 @@ public class DocxResumeWriter {
         }
         if (!isBlank(secondary)) {
             XWPFParagraph secondaryParagraph = sink.createParagraph();
+            last = secondaryParagraph;
             secondaryParagraph.setSpacingBefore(0);
             secondaryParagraph.setSpacingAfter(60);
             secondaryParagraph.setKeepNext(true);
@@ -429,6 +449,15 @@ public class DocxResumeWriter {
             DocxFonts.applyItemSecondary(secondaryRun);
             secondaryRun.setText(secondary.trim());
         }
+        if (below && !isBlank(right)) {
+            last = sink.createParagraph();
+            last.setSpacingBefore(0);
+            last.setKeepNext(hasBody);
+            XWPFRun date = last.createRun();
+            DocxFonts.applyDate(date);
+            date.setText(right.trim());
+        }
+        if (hasBody && rules != null && rules.bodyGap() != null) last.setSpacingAfter(rules.bodyGap() * 15);
     }
 
     public void writeBodyLine(XWPFDocument document, String text) {

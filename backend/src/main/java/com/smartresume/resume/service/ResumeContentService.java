@@ -169,7 +169,7 @@ public class ResumeContentService {
                 .filter(sectionOrder::contains)
                 .distinct()
                 .toList();
-        return new ResumeLayoutPayload(sectionOrder, hiddenSections);
+        return new ResumeLayoutPayload(sectionOrder, hiddenSections, source.workExperience(), source.sectionRules());
     }
 
     public ResumeLayoutPayload readLayoutOrDefault(String json) {

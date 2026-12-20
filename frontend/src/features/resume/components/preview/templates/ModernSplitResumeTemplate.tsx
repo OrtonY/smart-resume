@@ -14,7 +14,7 @@ export function ModernSplitResumeTemplate({ model, sectionNodes, orderedKeys }: 
             </div>
           </div>
         </div>
-        <ContactList items={model.contact} stacked card />
+        <ContactList items={model.contact} rules={model.layout?.sectionRules?.personalInfo} stacked card />
         {renderSectionStack(orderedKeys, ["skills", "honors", "certificates"], sectionNodes)}
       </aside>
 

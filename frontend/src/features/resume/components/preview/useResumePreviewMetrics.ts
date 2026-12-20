@@ -82,9 +82,11 @@ export function useResumePreviewMetrics({
 
     resizeObserver.observe(stageElement)
     resizeObserver.observe(measureElement)
+    document.fonts.addEventListener('loadingdone', updateMetrics)
     window.addEventListener('resize', updateMetrics)
 
     return () => {
+      document.fonts.removeEventListener('loadingdone', updateMetrics)
       resizeObserver.disconnect()
       window.removeEventListener('resize', updateMetrics)
     }

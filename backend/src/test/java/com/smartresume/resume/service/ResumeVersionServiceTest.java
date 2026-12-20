@@ -157,6 +157,25 @@ class ResumeVersionServiceTest {
         verify(resumeShareMapper).update(activeShare);
     }
 
+    @Test
+    void legacyVersionWithoutRecordedDefinitionUsesRemainingCatalogAndKeepsContentIfDeleted() {
+        var legacy = new ResumeVersionEntity();
+        legacy.setId("old-version");
+        legacy.setUserId(7L);
+        legacy.setTemplateKey("private");
+        legacy.setContentJson("content");
+        var content = content("Recovered");
+        when(resumeVersionMapper.selectOneById("old-version")).thenReturn(legacy);
+        when(resumeContentService.parseContent("content")).thenReturn(content);
+        var available = new com.smartresume.template.dto.TemplateCatalogDtos.TemplateCatalogResponse(
+            "private", "Old template", "", "", "classic", null, null, false, null);
+        when(templateCatalogService.resolveTemplateForUser("private", 7L)).thenReturn(available, null);
+        assertThat(resumeVersionService.getVersionSnapshot("old-version").resolvedTemplate()).isEqualTo(available);
+        var afterRemoval = resumeVersionService.getVersionSnapshot("old-version");
+        assertThat(afterRemoval.resolvedTemplate()).isNull();
+        assertThat(afterRemoval.content()).isEqualTo(content);
+    }
+
     private ResumeEntity resume(String title, String templateKey) {
         ResumeEntity resume = new ResumeEntity();
         resume.setId("resume-1");

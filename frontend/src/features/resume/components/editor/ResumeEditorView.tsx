@@ -1,3 +1,6 @@
+import { FinalPdfPreview } from '../FinalPdfPreview'
+import { fetchResumePdf } from '../../export/serverPdfExport'
+import { RESUME_SECTION_KEYS, type LayoutModule, type WorkLayout } from '../../types'
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -95,6 +98,7 @@ interface ResumeEditorViewProps {
   onTranslateResume: (targetLanguage: AiResumeTranslationTarget, mode: AiResumeTranslationMode) => Promise<void>
   onUpdateDraft: (mutator: (next: ResumeDetail) => void) => void
   orderedModuleDefinitions: ResumeModuleDefinition[]
+  exportReady: boolean
   saveState: ResumeEditorSaveState
   sectionOrder: ResumeSectionKey[]
   templates: ResumeTemplateDefinition[]
@@ -145,6 +149,7 @@ export function ResumeEditorView({
   onTranslateResume,
   onUpdateDraft,
   orderedModuleDefinitions,
+  exportReady,
   saveState,
   sectionOrder,
   templates,
@@ -154,6 +159,8 @@ export function ResumeEditorView({
   const { message } = App.useApp()
   const isMobile = useIsMobile()
   const [mobileEditorTab, setMobileEditorTab] = useState<'structure' | 'content' | 'preview'>('content')
+  const [selectedModule, setSelectedModule] = useState<LayoutModule>("workExperience")
+  const [editingWorkLayout, setEditingWorkLayout] = useState(false)
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false)
   const [bulletRewritePreview, setBulletRewritePreview] = useState<BulletRewritePreviewState | null>(null)
   const [bulletRewriteSelection, setBulletRewriteSelection] = useState<Record<string, { start: number; end: number }>>({})
@@ -174,7 +181,7 @@ export function ResumeEditorView({
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   )
-  const selectedTemplate = resolveResumeTemplate(templates, draft.templateKey)
+  const selectedTemplate = draft.resolvedTemplate?.key === draft.templateKey ? draft.resolvedTemplate : resolveResumeTemplate(templates, draft.templateKey)
   const personalInfoModule = orderedModuleDefinitions.find((module) => module.key === 'personal-info')
   const sortableModules = orderedModuleDefinitions.filter((module) => module.key !== 'personal-info')
 
@@ -541,7 +548,14 @@ export function ResumeEditorView({
             </Card>
           </div>
 
-          <div className="resume-editor-preview">
+          <div className="resume-editor-preview" onClickCapture={event => {
+            const hit = (event.target as Element).closest<HTMLElement>('[data-layout-module]')?.dataset.layoutModule
+            if (hit) {
+              setSelectedModule(hit as LayoutModule)
+              setEditingWorkLayout(true)
+              setPreviewDialogOpen(true)
+            }
+          }}>
             <div className="resume-editor-preview__sticky">
               {deferredDraft ? (
                 <>
@@ -567,7 +581,7 @@ export function ResumeEditorView({
 
       <ResponsiveModal
         open={previewDialogOpen}
-        onCancel={() => setPreviewDialogOpen(false)}
+        onCancel={() => { setPreviewDialogOpen(false); setEditingWorkLayout(false) }}
         footer={null}
         centered
         width={1040}
@@ -575,7 +589,28 @@ export function ResumeEditorView({
         title={t('editor.previewModalTitle')}
         mobileHeight="100dvh"
       >
-        <div className="resume-preview-modal">
+        {draft && <FinalPdfPreview disabled={!exportReady} title={draft.title} load={() => fetchResumePdf(draft.id)} />}
+        <Button onClick={() => setEditingWorkLayout(!editingWorkLayout)} aria-expanded={editingWorkLayout}>
+          {t('workLayout.title')}
+        </Button>
+        {editingWorkLayout && draft && (
+          <WorkLayoutControls section={selectedModule} selectModule={setSelectedModule}
+            value={selectedModule === 'workExperience' ? draft.layout.workExperience : draft.layout.sectionRules?.[selectedModule]}
+            onChange={rules => onUpdateDraft(next => {
+              const value = rules && Object.values(rules).some(v => v !== undefined) ? rules : undefined
+              if (selectedModule === 'workExperience') next.layout.workExperience = value
+              else {
+                const overrides = { ...next.layout.sectionRules }
+                if (value) overrides[selectedModule] = value
+                else delete overrides[selectedModule]
+                next.layout.sectionRules = Object.keys(overrides).length ? overrides : undefined
+              }
+            })} />
+        )}
+        <div className={`resume-preview-modal ${editingWorkLayout ? 'work-layout-editing' : ''}`} onClick={event => {
+          const hit = (event.target as Element).closest<HTMLElement>('[data-layout-module]')?.dataset.layoutModule
+          if (hit) { setSelectedModule(hit as LayoutModule); setEditingWorkLayout(true) }
+        }}>
           {deferredDraft ? (
             <ResumePreview
               resume={deferredDraft}
@@ -780,6 +815,49 @@ function InterviewMenuButton({ interviewMenuItems }: { interviewMenuItems: Array
       <Button icon={<MessageOutlined />}>{t('editor.interview')}</Button>
     </Dropdown>
   )
+}
+
+function WorkLayoutControls({ section, selectModule, value = {}, onChange }: {
+  section: LayoutModule
+  selectModule: (section: LayoutModule) => void
+  value?: WorkLayout
+  onChange: (rules?: WorkLayout) => void
+}) {
+  const { t } = useTranslation('workspace')
+  const dated = !['summary', 'skills', 'personalInfo'].includes(section)
+  const gaps: Array<'bodyGap' | 'entryGap'> = section === 'summary' ? ['bodyGap']
+    : section === 'certificates' ? ['entryGap'] : ['bodyGap', 'entryGap']
+  return <fieldset className="work-layout-controls">
+    <legend>{t('modules.' + section + '.title')}</legend>
+    <label>{t('workLayout.module')}
+      <select aria-label={t('workLayout.module')} value={section} onChange={e => selectModule(e.target.value as LayoutModule)}>
+        {(['personalInfo', ...RESUME_SECTION_KEYS] as const).map(key => <option key={key} value={key}>{t('modules.' + key + '.title')}</option>)}
+      </select>
+    </label>
+    {dated ? <label>{t('workLayout.date')}
+      <select value={value.datePosition ?? ''} onChange={event => {
+        const position = event.target.value
+        onChange({ ...value, datePosition: position === 'right' || position === 'below' ? position : undefined })
+      }}>
+        {(['', 'right', 'below'] as const).map(key => <option key={key} value={key}>{t(`workLayout.${key || 'inherit'}`)}</option>)}
+      </select>
+    </label>
+    : <label>{t('workLayout.align')}
+      <select value={value.align ?? ''} onChange={e => onChange({ ...value, align: (e.target.value || undefined) as WorkLayout['align'] })}>
+        {(['', 'start', 'center', 'end'] as const).map(key => <option key={key} value={key}>{t('workLayout.' + (key || 'inherit'))}</option>)}
+      </select>
+    </label>}
+    {gaps.map(key => <label key={key}>{t(`workLayout.${key}`)}
+      <input type="number" min={0} max={32} placeholder={t('workLayout.inherit')} value={value[key] ?? ''}
+        aria-label={t(`workLayout.${key}`)}
+        onChange={event => {
+          const n = event.target.valueAsNumber
+          if (!event.target.value) onChange({ ...value, [key]: undefined })
+          else if (Number.isInteger(n) && n >= 0 && n <= 32) onChange({ ...value, [key]: n })
+        }} />
+    </label>)}
+    <Button onClick={() => onChange()}>{t('workLayout.reset')}</Button>
+  </fieldset>
 }
 
 function DropdownExport({

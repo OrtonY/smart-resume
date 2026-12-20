@@ -1,0 +1,77 @@
+{
+  "measurements": [
+    {
+      "file": "grid-slate",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 70
+    },
+    {
+      "file": "image-fallback",
+      "pages": 3,
+      "max_shift_px": 0,
+      "checked_body_lines": 0
+    },
+    {
+      "file": "ink-flow",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 70
+    },
+    {
+      "file": "fallback-ink-flow",
+      "pages": 3,
+      "max_shift_px": 0,
+      "checked_body_lines": 0
+    },
+    {
+      "file": "north-star",
+      "pages": 2,
+      "max_shift_px": 1,
+      "checked_body_lines": 40
+    },
+    {
+      "file": "fallback-north-star",
+      "pages": 2,
+      "max_shift_px": 1,
+      "checked_body_lines": 0
+    },
+    {
+      "file": "pure-form",
+      "pages": 2,
+      "max_shift_px": 1,
+      "checked_body_lines": 40
+    },
+    {
+      "file": "fallback-pure-form",
+      "pages": 2,
+      "max_shift_px": 1,
+      "checked_body_lines": 0
+    },
+    {
+      "file": "date-rail",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 40
+    },
+    {
+      "file": "fallback-date-rail",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 0
+    },
+    {
+      "file": "project-case",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 40
+    },
+    {
+      "file": "fallback-project-case",
+      "pages": 3,
+      "max_shift_px": 1,
+      "checked_body_lines": 0
+    }
+  ],
+  "failures": []
+}

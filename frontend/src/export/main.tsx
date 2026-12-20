@@ -50,32 +50,15 @@ async function render(payload: ExportPayload) {
   markReady()
 }
 
-function waitForRenderComplete(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const images = Array.from(document.querySelectorAll('img'))
-        if (images.length === 0) {
-          resolve()
-          return
-        }
-        const pending = images.filter((img) => !img.complete)
-        if (pending.length === 0) {
-          resolve()
-          return
-        }
-        let remaining = pending.length
-        const done = () => {
-          remaining -= 1
-          if (remaining <= 0) resolve()
-        }
-        pending.forEach((img) => {
-          img.addEventListener('load', done, { once: true })
-          img.addEventListener('error', done, { once: true })
-        })
-      })
-    })
-  })
+async function waitForRenderComplete() {
+  const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  await frame()
+  await frame()
+  await document.fonts.ready
+  await Promise.all(Array.from(document.images, image => image.decode().catch(() => undefined)))
+  // ResizeObserver measures the final font/image geometry before React commits the slices.
+  await frame()
+  await frame()
 }
 
 window.smartResumeExportRender = async (payload: ExportPayload) => {

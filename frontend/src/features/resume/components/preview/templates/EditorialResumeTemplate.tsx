@@ -14,7 +14,7 @@ export function EditorialResumeTemplate({ model, sectionNodes, orderedKeys }: Te
         <div className="resume-template__hero-main">
           <ResumeHeader model={model} />
         </div>
-        <div className="resume-template__hero-panel">
+        <div data-layout-module="summary" style={{ textAlign: model.layout?.sectionRules?.summary?.align, gap: model.layout?.sectionRules?.summary?.bodyGap }} className="resume-template__hero-panel">
           <h2>{t("preview.summary")}</h2>
           {showSummary ? (
             <p className="resume-template__paragraph"><InlineMarkdown text={model.summary} /></p>

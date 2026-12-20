@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "预览、编辑和模板入口"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "布局与快照的存取"}
+{"file": ".trellis/tasks/archive/2026-12/12-20-template-layout-parity/research.md", "reason": "基线、输出路径与开源源码对照"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "交付前验证"}

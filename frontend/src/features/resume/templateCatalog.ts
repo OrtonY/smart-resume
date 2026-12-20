@@ -11,7 +11,7 @@ export { getLocalizedField } from '../../i18n/utils'
  */
 export type LocalizedField = string | Record<string, string>
 
-export const RESUME_TEMPLATE_LAYOUTS = ['classic', 'two-column', 'minimal', 'editorial'] as const
+export const RESUME_TEMPLATE_LAYOUTS = ['classic', 'two-column', 'minimal', 'editorial', 'date-rail', 'project-case'] as const
 
 export type ResumeTemplateLayout = (typeof RESUME_TEMPLATE_LAYOUTS)[number]
 
@@ -67,7 +67,7 @@ export interface ResumeTemplateCreatePayload extends ResumeTemplateUpdatePayload
 
 export const DEFAULT_RESUME_TEMPLATE_KEY = 'pure-form'
 
-export const FALLBACK_RESUME_TEMPLATE_CATALOG: ResumeTemplateDefinition[] = [
+const originalTemplates: ResumeTemplateDefinition[] = [
   {
     key: 'north-star',
     name: '北极星',
@@ -176,6 +176,12 @@ export const FALLBACK_RESUME_TEMPLATE_CATALOG: ResumeTemplateDefinition[] = [
       lineColor: 'rgba(57, 47, 90, 0.16)',
     },
   },
+]
+
+export const FALLBACK_RESUME_TEMPLATE_CATALOG: ResumeTemplateDefinition[] = [
+  ...originalTemplates,
+  { ...originalTemplates[2], key: 'date-rail', layout: 'date-rail', name: { zh: '日期轨道', en: 'Date rail' }, summary: { zh: '日期独立成列，纵向扫读任职经历。', en: 'Dates form a rail alongside each work entry.' }, category: { zh: '日期轨道', en: 'Date rail' } },
+  { ...originalTemplates[3], key: 'project-case', layout: 'project-case', name: { zh: '项目案例', en: 'Project casebook' }, summary: { zh: '全宽项目区优先展示成果，再呈现其余经历。', en: 'Full-width project stories precede supporting experience.' }, category: { zh: '项目案例', en: 'Project casebook' } },
 ]
 
 export function getDefaultResumeTemplate(catalog: ResumeTemplateDefinition[]) {

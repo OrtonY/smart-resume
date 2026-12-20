@@ -1,0 +1,36 @@
+{
+  "grid-slate": {
+    "baseline_pages": 3,
+    "current_pages": 3,
+    "changed_bounds": [
+      null,
+      null,
+      null
+    ]
+  },
+  "ink-flow": {
+    "baseline_pages": 3,
+    "current_pages": 3,
+    "changed_bounds": [
+      null,
+      null,
+      null
+    ]
+  },
+  "north-star": {
+    "baseline_pages": 2,
+    "current_pages": 2,
+    "changed_bounds": [
+      null,
+      null
+    ]
+  },
+  "pure-form": {
+    "baseline_pages": 2,
+    "current_pages": 2,
+    "changed_bounds": [
+      null,
+      null
+    ]
+  }
+}

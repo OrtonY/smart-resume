@@ -1,0 +1,18 @@
+{
+  "date-rail": {
+    "pages": 1,
+    "full_body": true,
+    "hidden_excluded": true,
+    "snapshot_frozen": true,
+    "zero_gap": true,
+    "out_of_range_rejected": true
+  },
+  "project-case": {
+    "pages": 2,
+    "full_body": true,
+    "hidden_excluded": true,
+    "snapshot_frozen": true,
+    "zero_gap": true,
+    "out_of_range_rejected": true
+  }
+}
